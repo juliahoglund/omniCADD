@@ -172,7 +172,8 @@ def save_npz_with_meta(file: str, data_m, meta: pandas.DataFrame, cols: list[str
         sys.stderr.write(f"## Writing data to "
                          f"{os.sep.join(file.split(os.sep)[-2:])}\n")
     save_npz(file, data_m, compressed=True)
-    meta.to_csv(file + ".meta.csv.gz", index=False, na_rep="-", low_memory=False)
+    # (low_memory is a read_csv option; DataFrame.to_csv raises TypeError on it)
+    meta.to_csv(file + ".meta.csv.gz", index=False, na_rep="-")
     # Write column names to file, since scipy sparse doesn't support them
     with open(file + ".columns.csv", "w") as f:
         f.write(",".join(cols))
