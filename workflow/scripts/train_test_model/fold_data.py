@@ -54,7 +54,8 @@ args = parser.parse_args()
 # Snakemake caching makes this more complicated,
 # have to enable importing from another folder
 if args.module:
-    sys.path.append(Path(args.module).parent)
+    # str(): sys.path entries must be strings, a Path object is silently ignored by the importer
+    sys.path.append(str(Path(args.module).resolve().parent))
 from data_helper import load_npz_with_meta, save_npz_with_meta  # noqa: E402
 
 
