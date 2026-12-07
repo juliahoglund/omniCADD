@@ -1,44 +1,23 @@
-# Reference Genome Directory
+# Reference genome directory
 
-This directory should contain the reference genome for your species of interest in FASTA format.
+Put the reference genome of your species here. The pipeline needs it as one whole-genome FASTA and as one
+FASTA per chromosome; see [../README.md](../README.md#1-reference-genome-genome) for how the two are configured and how
+the per-chromosome files can be derived.
 
-## Required Format
+## Format
 
-**File format**: FASTA, gzipped (`.fa.gz` or `.fasta.gz`)  
-**Contents**: Complete genome assembly (all chromosomes)  
-**Quality**: Primary assembly (avoid patches, haplotypes, or scaffolds if possible)
+- FASTA, optionally gzipped (`.fa.gz`; the pipeline decompresses files that the config refers to as `.fa`)
+- Primary assembly (avoid patches, haplotypes and scaffolds if possible)
+- Chromosome names must match the alignment and the population VCF files
 
-## Download Instructions
+## Download (Ensembl)
 
-### Ensembl Genomes (Recommended)
-
-#### Example: Pig (Sus scrofa)
 ```bash
 cd resources/genome
+# whole genome
 wget https://ftp.ensembl.org/pub/current_fasta/sus_scrofa/dna/Sus_scrofa.Sscrofa11.1.dna.toplevel.fa.gz
+# one file per chromosome (example: chromosome 1)
+wget https://ftp.ensembl.org/pub/current_fasta/sus_scrofa/dna/Sus_scrofa.Sscrofa11.1.dna.primary_assembly.1.fa.gz
 ```
 
-#### Other Species:
-```bash
-# Chicken
-wget https://ftp.ensembl.org/pub/current_fasta/gallus_gallus/dna/Gallus_gallus.bGalGal1.mat.broiler.GRCg7b.dna.toplevel.fa.gz
-
-# Mouse
-wget https://ftp.ensembl.org/pub/current_fasta/mus_musculus/dna/Mus_musculus.GRCm39.dna.toplevel.fa.gz
-
-# Cattle
-wget https://ftp.ensembl.org/pub/current_fasta/bos_taurus/dna/Bos_taurus.ARS-UCD1.3.dna.toplevel.fa.gz
-```
-
-**Find your species**: https://ftp.ensembl.org/pub/current_fasta/
-
-## Post-Processing
-
-```bash
-# Index genome (optional - auto-indexed by pipeline)
-samtools faidx genome.fa.gz
-```
-
-**Important**: Chromosome names must match VCF files and alignment files.
-
-See [../README.md](../README.md) for complete setup instructions.
+Other species: find them on https://ftp.ensembl.org/pub/current_fasta/. The `.fai` index is created by the pipeline.

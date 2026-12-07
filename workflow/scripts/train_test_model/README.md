@@ -1,19 +1,23 @@
-This is the collection of scripts that creates, trains and tests the classification model.
-In makes use of the annotated simulated and derived variants. The output is the model and 
-all associated files.
+# train_test_model
 
-Dependencies
-- Python3
-	- optparse
-	- pathlib
-	- joblib
-	- pickle
-- sklearn
-- biopython
+Scripts of **step 7**: they train and test the classification model on the annotated derived (label 0) and
+simulated (label 1) variants. Rules: `workflow/rules/train_test_model.smk`.
 
-Dependencies are all exported in the conda environment `model.yml`. The pipeline can be run within this environment, or with `snakemake --use-conda`
+| Script | Rule | What it does |
+|--------|------|--------------|
+| `fold_data.py` | `fold_data` | Loads the `.npz` files of the training chromosomes (`chromosomes.train`), merges them and writes `model.n_folds` stratified folds |
+| `train_model.py` | `train_model`, `final_model` | Standardizes the data (`StandardScaler`, scaling only) and fits an L2 logistic regression for every `c` and `max_iter`. In cross-validation it tests on the held-out fold and writes statistics (confusion matrix, classification report, ROC-AUC) and predictions; for the final model it trains on all folds |
+| `evaluate_models.py` | `evaluate_models` | Parses the statistics files, summarizes the ROC-AUC per parameter combination and writes the best one to `best_parameters.json` |
 
-## TODO:
-- test rules and makesure they work
-- add possibility of validation set if available
-2025-03-06: clean-up untested
+The helper library is `workflow/scripts/utilities/data_helper.py` (loading and saving of `.npz` files with their
+metadata and column files).
+
+Outputs are written to `results/model/<subset>/`; the files are described in `docs/output_data.rst`.
+
+**Memory**: the training chromosomes are loaded into memory together; reduce `chromosomes.train` if the node
+runs out of memory. `final_model` uses `model.final_params` from the configuration, not the result of the
+cross-validation.
+
+## Dependencies
+
+`workflow/envs/model.yml` (Python 3.9, scikit-learn, scipy, numpy, pandas, joblib).

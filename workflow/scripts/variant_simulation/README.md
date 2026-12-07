@@ -1,16 +1,22 @@
-# README
-This is the collection of scripts that together simulate variants based on statistics calculated from the comparison of the species of interest and the extracted reconstructed ancestor. It makes use of the genome fasta (and index) file(s) but also chromosome-wide fasta files that are split in the pipeline.
+# variant_simulation
 
-Python dependencies:
-- biopython
-- snakemake
-- bcftools
-- (conda)
+Scripts of **step 3**: they simulate variants from the mutation spectrum between the species of interest and the
+reconstructed ancestor. Rules: `workflow/rules/variant_simulation.smk`. The method is the one published by
+[Kircher et al. 2014](https://www.nature.com/articles/ng.2892); `process_parameters.py` and `simulate_variants.py`
+are from that work.
 
-Python-specific dependencies are all exported in the conda environment `simulation.yml`. The pipeline can be run within this environment, or with `snakemake --use-conda`
+| Script | Rule | What it does |
+|--------|------|--------------|
+| `create_parameters.py` | `create_parameters` | Estimates substitution statistics per chromosome from ancestor versus reference |
+| `process_parameters.py` | `process_parameters` | Combines the statistics into one parameter set (`results/simulated_variants/params.pckl`) |
+| `simulate_variants.py` | `simulate_snps`, `simulate_indels` | Simulates SNPs (and, in a separate rule, INDELs) with rates scaled by `simulate.overestimation_factor` |
+| `filter_variants.py` | `filter_variants` | Removes variants at gaps or without an ancestral sequence |
+| `trim_vcf.py` | `trim_vcf` | Reduces the simulated variants to the desired number |
+| `check_substitution_rates.py` | `check_substitutions_rates` | Quality-control logs of the substitution rates (`results/visualisation/`) |
 
-The simulation script is the same as in the original paper, as written and published by [Kircher et al 2014](https://www.nature.com/articles/ng.2892)
+The genome FASTA (with index) and the chromosome-wide FASTA files that the pipeline splits are used as input.
+Only the SNP result `results/simulated_variants/trimmed_snps/` is part of the default targets.
 
-**TO-DO**
-2025-03-05: clean-up untested
+## Dependencies
 
+`workflow/envs/simulation.yml` (pysam, numpy, natsort, tqdm).

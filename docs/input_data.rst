@@ -330,10 +330,13 @@ Download Tree
    cd resources
    
    # Ensembl species tree (matching alignment)
-   wget https://ftp.ensembl.org/pub/current_compara/species_trees/44_eutherian_mammals_EPO_default.nh
+   wget https://ftp.ensembl.org/pub/current_compara/species_trees/44_eutherian_mammals_EPO_default.nh \
+        -O tree_44_mammals.ensembl.nwk
    
-   # Rename appropriately
-   mv 44_eutherian_mammals_EPO_default.nh tree_43_mammals.nwk
+   # Rename the Ensembl leaf labels (Genus_species_Assembly) to the lowercase
+   # genus_species labels used in the alignment; the configs expect this file
+   python3 ../workflow/scripts/utilities/rename_tree_species.py \
+        tree_44_mammals.ensembl.nwk tree_44_mammals.nwk
 
 Format Requirements
 ~~~~~~~~~~~~~~~~~~~
@@ -346,8 +349,48 @@ Format Requirements
 
 **Requirements**:
 * Species names must match alignment exactly (case-sensitive)
-* Branch lengths in millions of years (to match gerp)
 * Tree must include all species in alignment
+* For GERP, branch lengths in neutral substitutions per site (next section)
+
+Which tree GERP needs
+~~~~~~~~~~~~~~~~~~~~~
+
+``gerpcol`` treats the tree as the **neutral tree** and takes its branch lengths as given: they must be the expected
+number of substitutions per site under neutral evolution. The GERP scores are computed from these lengths
+(``GERP_NS`` is the neutral rate of an alignment column and ``GERP_RS`` the rejected substitutions, neutral minus
+observed), so both scale with the tree. A tree on the wrong scale gives scores on the wrong scale, without any error.
+
+**Reference scale**: the Ensembl 44-mammal EPO tree has 86 branches, a total length of about **1.0** substitutions per
+site, and single branches between about 0.001 and 0.07.
+
+A tree from another source usually has a different scale and has to be **rescaled** before it is used for GERP:
+
+* A **time-calibrated tree** (for example from TimeTree) has branch lengths in million years: single branches are in
+  the range of units to hundreds, thousands in total. Multiply every branch length by one constant, a neutral
+  substitution rate per site per million years. In the Ensembl tree this rate works out to roughly **0.0006**
+  substitutions per site per million years and lineage for pig-cow, human-chimp and human-mouse (and about
+  0.001-0.002 for the faster-evolving rodents). A quick, adequate rescaling is to **divide every branch length by
+  1000**, which expresses time in billions of years. It equals a rate of 0.001, the same order of magnitude and
+  somewhat longer than the Ensembl scale; this is what was used for the alignment-free tests.
+* A tree **estimated from an alignment** (IQ-TREE, RAxML, ...) is in substitutions per site, but of the data it was fitted
+  on, which can differ from the neutral rate. Rescale it so that distances between close relatives are comparable to
+  the same pairs in the Ensembl tree.
+
+Check the scale by comparing with the Ensembl tree: either the total length (about 1.0 for a mammal-wide tree) or the
+distance between a pair of species present in both trees. In the Ensembl tree the pig-cow distance is about 0.08,
+human-chimp about 0.007, human-mouse about 0.125, and the median terminal branch about 0.011. Sum the branch lengths
+with:
+
+.. code-block:: bash
+
+   python3 -c "import re; print(sum(float(x) for x in re.findall(r':([0-9.eE-]+)', open('tree.nwk').read())))"
+
+``phyloFit`` (phast) is different: it estimates its own branch lengths from the alignment, so for
+``annotation.conservation.phast.tree`` only the topology matters and a Newick string without branch lengths is enough.
+In both cases the leaf labels must equal the species labels of the alignment.
+
+The exact factor is not critical, but use the **same tree for training and scoring**, so that the GERP columns
+the model sees have the same scale.
 
 Validate Tree
 ~~~~~~~~~~~~~
@@ -355,13 +398,13 @@ Validate Tree
 .. code-block:: bash
 
    # View tree
-   cat tree_43_mammals.nwk
+   cat tree_44_mammals.nwk
    
    # Validate format with Python
-   python -c "from Bio import Phylo; Phylo.read('tree_43_mammals.nwk', 'newick')"
+   python -c "from Bio import Phylo; Phylo.read('tree_44_mammals.nwk', 'newick')"
    
    # Extract species list
-   grep -o "[A-Za-z_]*:" tree_43_mammals.nwk | tr -d ':' | sort
+   grep -o "[A-Za-z_]*:" tree_44_mammals.nwk | tr -d ':' | sort
 
 Create Custom Tree
 ~~~~~~~~~~~~~~~~~~
@@ -387,7 +430,8 @@ If you need a custom tree:
 **Using TimeTree** (divergence times):
 
 Visit: http://www.timetree.org/
-*Note*: TimeTree provides divergence times in billion years, convert to millions for gerp compatibility.
+*Note*: TimeTree provides divergence times (million years), not substitutions per site. Rescale the branch lengths
+(for example divide by 1000) as described in "Which tree GERP needs" above before using the tree for GERP.
 
 5. Gene Annotation (Optional)
 ------------------------------
@@ -460,7 +504,7 @@ Before Running Pipeline
    test -f resources/tree_*.nwk && echo "✓ Tree found"
    
    # Valid Newick format
-   python -c "from Bio import Phylo; Phylo.read('resources/tree_43_mammals.nwk', 'newick')" && echo "✓ Tree valid"
+   python -c "from Bio import Phylo; Phylo.read('resources/tree_44_mammals.nwk', 'newick')" && echo "✓ Tree valid"
 
 ✅ **Chromosome Names Match**:
 

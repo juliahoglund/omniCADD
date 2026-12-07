@@ -1,128 +1,91 @@
 # Docker Containers
 
-This directory contains Dockerfiles for tools that are difficult to install via conda or require specific legacy environments.
+This directory contains the Dockerfiles for tools that are difficult to install through conda or need legacy
+environments. Rules run them through Apptainer/Singularity (or Docker); the images are chosen in the
+`containers:` block of the run configuration.
 
-## Available Containers
+## How containers are selected
 
-### `mafTools/` - MAF Alignment Tools
-**Purpose**: Python 2.7-dependent mafTools utilities  
-**Base Image**: `python:2.7-slim`  
-**Used in**: Step 1 (Extract Ancestor)
+```yaml
+containers:
+  augustus: "docker://quay.io/biocontainers/augustus:3.5.0--pl5321h9f8466b_5"
+  snpeff:   "docker://biocontainers/snpeff:v5.1.0_cv1"
+  maftools: "docker://juliahoglund/maftools:latest"
+  gerp:     "docker://juliahoglund/gerp:2.1"
+  phast:    "docker://juliahoglund/phast:1.9.7"
+  vep:      "docker://ensemblorg/ensembl-vep:release_111.0"
+```
 
-**Installed Tools**:
-- `mafTools` - MAF alignment manipulation (Python 2.7 only)
-- `biopython` (1.76) - Compatible with Python 2.7
-- Legacy alignment utilities
+A rule reads its image with `config.get("containers", {}).get("<tool>")`. **A missing entry is not an error**: the
+rule then runs without a container and fails because the tool is not installed on the host. Keep all six entries
+(`config/config.default.yaml` lists them). Run Snakemake with `--use-singularity` (Apptainer/Singularity) and, on
+clusters, bind every directory the containers must read or write with `--singularity-args "-B <path>:<path>"`;
+otherwise outputs written inside the container may never appear on the host. See
+[`docs/HPC_SETUP.md`](../../docs/HPC_SETUP.md).
 
-**Usage**:
+## Which rules use which container
+
+| Container key | Used by rules |
+|---------------|---------------|
+| `maftools` | `maf_df`, `maf_ro`, `maf_str`, `maf_sorter` (mafDuplicateFilter, mafRowOrderer, mafStrander, mafSorter) |
+| `gerp` | `compute_gerp` (`gerpcol`) |
+| `phast` | `phylo_fit`, `run_phastCons`, `run_phyloP` |
+| `vep` | `run_vep`, `run_genome_vep`, `vep_cache` |
+| `snpeff` | the SnpEff database-build and run rules (falls back to the `augustus` image if `snpeff` is not set) |
+| `augustus` | `augustus_predict_genes` |
+
+## Dockerfiles
+
+| Folder | Image tag file (`TAG`) | Base image | Notes |
+|--------|------------------------|------------|-------|
+| `mafTools/` | `2026.04.06` | `python:2.7.18-stretch` | mafTools needs Python 2.7 (Debian Stretch is end-of-life, archive repositories are used). Pushed as `juliahoglund/maftools` |
+| `gerp/` | `2.1` | `quay.io/biocontainers/gerp:2.1--he1b5a44_1` | GERP++ is hard to compile on modern systems, so the BioContainers build is used. Pushed as `juliahoglund/gerp` |
+| `phast/` | `1.9.7` | `quay.io/biocontainers/phast:1.9.7--h7eac25e_0` | Pushed as `juliahoglund/phast` |
+| `vep/` | `111.0` | `ensemblorg/ensembl-vep:release_111.0` | Pinned to release 111.0 for reproducibility; the cache must match this release |
+| `snpeff/` | `5.1.0` | `condaforge/miniforge3` | Optional own build; the default config uses `biocontainers/snpeff:v5.1.0_cv1` |
+| `augustus/` | `bioconda-3x` | `condaforge/miniforge3` | Optional own build; the default config uses the BioContainers image |
+| `sift4g/` | - | `ubuntu:20.04` | SIFT4G is **not implemented** in the workflow yet; not built automatically |
+| `renv/` | - | `r-base` | Full R environment (`renv.lock` build context); not referenced by the rules, the summary report uses `envs/r_stats.yml`; not built automatically |
+
+The `TAG` file holds the version tag that is pushed in addition to `latest`.
+
+## Building and publishing
+
+Images for `mafTools`, `gerp`, `phast`, `vep`, `snpeff` and `augustus` are built and pushed to Docker Hub by the
+GitHub Actions workflows `.github/workflows/build-<tool>-dockerhub.yml`. They run on every push that touches the
+corresponding folder, or manually (`workflow_dispatch` with an optional tag). Each push is tagged with the `TAG`
+value, `latest`, the branch and the short commit SHA. The `maftools` build is multi-architecture
+(amd64 and arm64); the others are amd64. A fork needs the repository secrets `DOCKERHUB_USERNAME` and
+`DOCKERHUB_TOKEN`.
+
+To build locally, run from the repository root:
+
 ```bash
-docker run -v $(pwd):/data juliahoglund/maftools:latest \
-  maf_sort.py input.maf > output.maf
+bash scripts/utilities/build_containers.sh mafTools     # one image: mafTools, sift4g, gerp, phast, renv, augustus, snpeff or vep
+bash scripts/utilities/build_containers.sh all          # all of them (default)
+bash scripts/utilities/build_containers.sh push         # push all to Docker Hub
 ```
 
-mafTools was written for Python 2.7 and is not compatible with Python 3.x. Rather than maintaining dual Python installations, it is recommended to use fully containerized versions.
+Set `REGISTRY_PREFIX` at the top of the script to your Docker Hub user name. The script tags every image
+`<user>/<folder-name>:latest`, so the mafTools image is `<user>/mafTools:latest`, whereas the CI builds and the
+default config use `maftools` (lowercase). Retag the image or adjust the `containers:` entry accordingly.
 
----
+## Using a container by hand
 
-### `GERP/` - GERP Conservation Scoring
-**Purpose**: GERP (Genomic Evolutionary Rate Profiling) tools  
-**Base Image**: `biocontainers/gerp:latest`  
-**Used in**: Step 5 (Annotate Variants - Conservation)
-
-**Installed Tools**:
-- `gerpcol` - Compute GERP scores from alignments
-- `gerpelem` - Element-based conservation
-
-**Usage**:
 ```bash
-docker run -v $(pwd):/data juliahoglund/gerp:latest \
-  gerpcol -f alignment.maf -e rates.txt
+docker run --rm -v $(pwd):/data juliahoglund/gerp:2.1 gerpcol -f /data/alignment.fa -t /data/tree.nwk -e sus_scrofa
 ```
 
-GERP compilation can be problematic on modern systems due to legacy C++ code and library dependencies.
+On HPC systems Apptainer/Singularity converts Docker images automatically; set the cache location with
+`apptainer-prefix` in the profile.
 
----
+## System requirements
 
-### `sift4g/` - SIFT4G Deleteriousness Scoring (to be implemented!)
-**Purpose**: SIFT 4G algorithm for variant deleteriousness prediction  
-**Base Image**: `biocontainers/sift4g:latest`  
-**Used in**: Step 5 (Annotate Variants)
+- **Building**: Docker Desktop (macOS/Windows) or Docker Engine (Linux), several GB of disk space.
+- **Running**: Apptainer/Singularity 3+ on clusters, or Docker.
 
-**Installed Tools**:
-- `sift4g` - Fast SIFT implementation
-- Database utilities
+## Future improvements
 
-**Usage**:
-```bash
-docker run -v $(pwd):/data juliahoglund/sift4g:latest \
-  sift4g -q query.fasta -d database.fa
-```
- 
-SIFT4G requires specific database formats and compilation flags. Containerization ensures reproducibility.
-
----
-
-### `renv/` - Complete R Environment
-**Purpose**: Full R statistical environment with all packages  
-**Base Image**: `rocker/r-ver:4.3`  
-**Used in**: Step 4 (Summary Report)
-
-**Installed R Packages**:
-- `rmarkdown` - Report generation
-- `ggplot2`, `ggtree` - Visualization
-- `tidyverse` - Data manipulation
-- `BiocManager` - Bioconductor packages
-- `GenomicRanges`, `Biostrings` - Genomic utilities
-- `DT`, `plotly` - Interactive visualizations
-
-**Usage**:
-```bash
-docker run -v $(pwd):/data juliahoglund/report-renv:latest \
-  Rscript -e "rmarkdown::render('/data/report.Rmd')"
-```
-
-R package installation can be fragile, especially for Bioconductor packages with compiled code. The container provides a pre-built, tested environment.
-
----
-
-## Using Containers in Snakemake
-
-### Docker
-```python
-# In Snakemake rule
-container: "docker://juliahoglund/maftools:latest"
-```
-
-### Singularity (HPC Clusters)
-```bash
-# Snakemake automatically converts Docker → Singularity
-snakemake --use-singularity
-```
-
-## Pre-built Container Registry
-
-All containers are available on Docker Hub:
-
-| Container | Docker Hub | Size |
-|-----------|------------|------|
-| mafTools | `juliahoglund/maftools:latest` | ~200 MB |
-| GERP | `juliahoglund/gerp:latest` | ~150 MB |
-| SIFT4G | `juliahoglund/sift4g:latest` | ~180 MB |
-| R environment | `juliahoglund/report-renv:latest` | ~1.2 GB |
-
-## System Requirements
-
-### For Building
-- **Docker Desktop** (macOS/Windows) or **Docker Engine** (Linux)
-- **Disk space**: 5+ GB for all containers
-- **RAM**: 4+ GB recommended
-
-### For Running
-- **Docker**: Docker Desktop or Engine
-- **Singularity/Apptainer**: v3.0+ (for HPC clusters)
-
-## Future Improvements
-
-- [ ] Add container versioning strategy
-- [ ] Implement automated testing for containers
-- [ ] Add GPU support for model training containers
+- Automated tests for the containers
+- A container for the R summary report that the rules actually use
+- SIFT4G container once SIFT scoring is implemented

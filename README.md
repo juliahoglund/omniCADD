@@ -68,9 +68,7 @@ The alignment-free scripts are still under construction and have not yet been fu
 ### Software Dependencies
 - **Snakemake** ≥ 8.0 (≥ 9.0 recommended; required for HPC/SLURM execution via `snakemake-executor-plugin-slurm`)
 - **Conda/Mamba** for environment management
-- **Docker** or **Singularity/Apptainer** (optional, for containerized execution)*
-
-\* the plan is to make it fully containerised in the future
+- **Docker** or **Singularity/Apptainer**: the GERP, PHAST, VEP and mafTools steps run in containers (all six images are listed in the `containers:` block of the config) unless you install those tools yourself
 
 ### System Requirements
 - **RAM**: 16+ GB recommended (64+ GB for whole genomes)
@@ -78,14 +76,16 @@ The alignment-free scripts are still under construction and have not yet been fu
 - **CPU**: Multi-core processor recommended for parallelization
 
 ### Conda Environments
-The pipeline uses multiple specialized conda environments (see [workflow/envs/](workflow/envs/)):
-- `ancestor.yml` - Ancestral sequence processing
-- `annotation.yml` - VEP, PHAST, GERP conservation tools
+The pipeline uses one conda environment per kind of work (see [workflow/envs/](workflow/envs/)); Snakemake creates them automatically with `--use-conda`:
+- `alignment.yml` - Alignment building and processing (minimap2, samtools, lz4)
+- `ancestor.yml` - Ancestral sequence marking and extraction
+- `annotation.yml` - Python/Perl glue for annotation, constraint and dataset preparation
+- `common.yml` - Utility tools (bcftools, vcftools, htslib)
+- `gene_prediction.yml` - Augustus and gene-annotation helpers
 - `model.yml` - Machine learning (scikit-learn)
-- `score.yml` - Variant generation and scoring
-- `simulation.yml` - Variant simulation
-- `common.yml` - Utility tools (bgzip, tabix, bcftools)
-- `r_stats.yml` - R environment for reporting
+- `score.yml` - Genome-wide variant generation and scoring
+- `simulation.yml` - Variant derivation and simulation
+- `r_stats.yml` - R environment for the summary report
 
 ## Input Data Requirements
 
@@ -138,8 +138,9 @@ cd ../pop-level-VCF
 ```bash
 cd ../
 # Example: Download 44 mammal tree (This is what has been used to build the pipeline)
-wget https://ftp.ensembl.org/pub/current_compara/species_trees/44_eutherian_mammals_EPO_default.nh
-mv 44_eutherian_mammals_EPO_default.nh tree_43_mammals.nwk
+wget https://ftp.ensembl.org/pub/current_compara/species_trees/44_eutherian_mammals_EPO_default.nh -O tree_44_mammals.ensembl.nwk
+# Rename the Ensembl leaf labels to the lowercase labels used in the alignment
+python3 ../workflow/scripts/utilities/rename_tree_species.py tree_44_mammals.ensembl.nwk tree_44_mammals.nwk
 ```
 
 #### Optional: Gene Annotations
@@ -149,24 +150,25 @@ mv 44_eutherian_mammals_EPO_default.nh tree_43_mammals.nwk
 ```
 
 ### 2. Configure the Pipeline
-Edit `config/config.yaml` to specify:
+Copy `config/config.default.yaml` to your own run config (`config/config.yaml` is only a small test configuration) and edit it to specify:
 - Species name and chromosomes
 - Ancestor species and comparison species
 - Annotation methods (VEP, SNPEff, or both)
 - Model parameters
 
-See [config/README.md](config/README.md) for configuration details.
+See [docs/configuration.rst](docs/configuration.rst) for all configuration options and [docs/HPC_SETUP.md](docs/HPC_SETUP.md) for running on a SLURM cluster.
 
 ### 3. Run the Pipeline
 ```bash
 # Dry run to check workflow
-snakemake -n
+snakemake -n --configfile config/my_run.yaml
 
 # Local execution with 8 cores
-snakemake --use-conda --cores 8
+snakemake --use-conda --use-singularity --cores 8 --configfile config/my_run.yaml
 
-# SLURM cluster execution
-snakemake --profile config/slurm/profile/
+# SLURM cluster execution: copy and edit the profile template, see docs/HPC_SETUP.md
+cp -r config/slurm/template config/slurm/mycluster
+snakemake --profile config/slurm/mycluster --configfile <your-run-config>.yaml
 ```
 
 ## Output
@@ -175,16 +177,19 @@ The pipeline generates PHRED-scaled CADD scores for all possible variants:
 
 **Main Output**: `results/cadd_scores/chr*.tsv.gz`
 - Tab-separated, bgzip-compressed, tabix-indexed
-- Format: `CHROM  POS  REF  ALT  CADD_SCORE`
-- PHRED scores: higher = more deleterious
+- Format: `#Chrom  Pos  Ref  Alt  RAW  PHRED`
+- PHRED: rank-based score; higher = ranks higher among all possible SNPs of the species (relative, not an absolute probability)
 
 **Intermediate Outputs**:
 - `results/ancestral_seq/` - Reconstructed ancestor sequences
 - `results/derived_variants/` - Real variants from population (benign training set)
 - `results/simulated_variants/` - Simulated variants (deleterious-enriched training set)
-- `results/annotations/` - VEP, PHAST, GERP annotations
-- `results/models/` - Trained logistic regression classifier
-- `output/*.html` - Summary reports
+- `results/annotation/` - VEP/SnpEff annotations, GERP and phast scores, constraint tables
+- `results/dataset/` - Annotated variant tables and sparse model input
+- `results/model/` - Trained logistic regression classifier and cross-validation results
+- `results/visualisation/stats_report.html` - Summary report
+
+See [docs/output_data.rst](docs/output_data.rst) for all outputs.
 
 ## Repository Structure
 
@@ -192,20 +197,23 @@ The pipeline generates PHRED-scaled CADD scores for all possible variants:
 omniCADD/
 ├── snakefile             # Main Snakemake workflow entry point
 ├── config/               # Configuration files
-│   ├── config.yaml       # Main pipeline configuration
-│   ├── *.tsv             # Annotation combination configs
-│   └── slurm/            # SLURM cluster profiles
+│   ├── config.default.yaml   # Documented template for run configurations
+│   ├── config.yaml       # Small test configuration (default if no --configfile is given)
+│   ├── resources.yaml    # Memory/threads/time per rule
+│   ├── annot_*.tsv       # Annotation processing and interaction configs
+│   └── slurm/            # SLURM profile template (template/) and the Dardel profile
 ├── workflow/             # Workflow components
-│   ├── rules/            # Snakemake rules (8 workflow steps)
-│   ├── scripts/          # Python/Perl/R scripts for each step
+│   ├── rules/            # Snakemake rules, one file per module (18 files)
+│   ├── scripts/          # Python/Perl/R scripts, one folder per module
 │   ├── envs/             # Conda environment definitions
 │   └── docker/           # Dockerfiles
+├── scripts/utilities/    # Helper scripts (status, benchmarks, container build, checks)
 ├── resources/            # Input data directory
 │   ├── genome/           # Reference genome (FASTA)
 │   ├── alignment/        # Multi-species alignments (MAF)
 │   └── pop-level-VCF/    # Population variant data
-├── results/              # Output directory (auto-generated)
-└── output/               # Summary reports
+├── docs/                 # Documentation (ReadTheDocs)
+└── results/              # Output directory (auto-generated)
 ```
 
 See individual README files in each directory for more details.

@@ -95,6 +95,10 @@ reconstruct_ancestor:
 - Use Newick format
 - Put your species in a logical clade position
 - Match the tree to downloaded species exactly
+- For phast (`phyloFit`) only the topology is used, so a Newick string without branch lengths is enough
+- For GERP the tree needs branch lengths in neutral substitutions per site (total length about 1.0 for a mammal-wide
+  tree). A tree on another scale, for example a time-calibrated one in million years, must be rescaled first; see
+  "Which tree GERP needs" in `docs/input_data.rst`
 
 ### 5. Conservation Analysis
 

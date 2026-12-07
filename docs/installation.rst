@@ -28,7 +28,7 @@ Optional Software
 ^^^^^^^^^^^^^^^^^
 
 * **Docker** or **Singularity/Apptainer** (for containerized execution)
-* **SLURM** job scheduler (for HPC cluster execution)
+* **SLURM** job scheduler (for HPC cluster execution, see :doc:`HPC_SETUP`)
 
 Installation Steps
 ------------------
@@ -38,7 +38,7 @@ Installation Steps
 
 .. code-block:: bash
 
-   git clone https://github.com/yourusername/omniCADD.git
+   git clone https://github.com/juliahoglund/omniCADD.git
    cd omniCADD
 
 2. Install Conda/Mamba
@@ -100,7 +100,8 @@ Check that Snakemake is installed correctly:
 .. code-block:: bash
 
    snakemake --version
-   # Should output: 8.x.x or higher (7.21+ also works)
+   # Should output 8.0.0 or higher (the workflow requires it);
+   # use Snakemake 9.x together with the SLURM executor plugin on clusters
 
 Test the workflow:
 
@@ -144,6 +145,11 @@ Most HPC systems have Singularity/Apptainer pre-installed. Check with:
 
 If not available, contact your system administrator.
 
+The images used by the pipeline (GERP, PHAST, VEP, mafTools, SnpEff, Augustus) are listed in the
+``containers:`` block of your run configuration and are pulled automatically on first use. Keep all
+six entries in your config: a rule whose entry is missing runs without a container and fails
+because the tool is not installed. See :doc:`SETUP` for details.
+
 Environment Setup
 -----------------
 
@@ -180,6 +186,7 @@ After successful installation:
 1. ✅ Read :doc:`input_data` to prepare your genomic resources
 2. ✅ Configure the pipeline in :doc:`configuration`
 3. ✅ Run the workflow following the user guide
+4. ✅ On a SLURM cluster, follow :doc:`HPC_SETUP`
 
 Additional Resources
 --------------------

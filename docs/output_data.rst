@@ -1,27 +1,36 @@
 Output Data
 ===========
 
-Complete guide to understanding and using omniCADD outputs.
+This page describes the files omniCADD writes and how to use them. How they are produced is described in
+:doc:`workflow`.
 
 Output Directory Structure
 ---------------------------
 
-After pipeline completion, you'll have:
+Everything is written below ``results/``:
 
 .. code-block:: text
 
    results/
-   ├── ancestral_seq/          # Reconstructed ancestral sequences
-   ├── derived_variants/       # Real variants from population (benign)
-   ├── simulated_variants/     # Simulated variants (deleterious-enriched)
-   ├── annotations/            # VEP, PHAST, GERP annotations
-   ├── dataset/                # Combined feature matrices
-   ├── models/                 # Trained classifier
-   ├── cadd_scores/            # Final CADD scores ⭐
-   └── figures/                # QC plots and visualizations
-   
-   output/
-   └── *.html                  # Summary reports
+   ├── cadd_scores/            # FINAL: genome-wide CADD scores (bgzip + tabix)
+   ├── model/                  # Trained model, scaler, weights, cross-validation results
+   ├── dataset/                # Annotated variant tables, sparse model input, folds, imputation means
+   ├── annotation/             # VEP / SnpEff tables, per-chunk GERP and phast scores, constraint tables
+   ├── derived_variants/       # Derived variants (label 0)
+   ├── simulated_variants/     # Simulated variants (label 1)
+   ├── ancestral_seq/          # Ancestral sequence per chromosome
+   ├── processed_population_frequency/   # Population allele frequencies
+   ├── alignment/              # Alignment intermediates (large) and conservation chunks
+   ├── whole_genome_variants/, whole_genome_annotations/, whole_genome_scores/
+   │                           # Intermediates of genome-wide scoring
+   ├── gene_prediction/        # Augustus gene models (if gene prediction is enabled)
+   ├── visualisation/          # Summary report
+   ├── summary/                # Per-chromosome summary reports (gene prediction mode)
+   ├── figures/                # Quality-control tables
+   └── logs/<rule>/            # One log folder per rule
+
+On a cluster, ``slurm/`` (job output files) and ``.snakemake/`` (Snakemake bookkeeping) are created in the
+pipeline directory as well, see :doc:`HPC_SETUP`.
 
 Primary Output: CADD Scores
 ----------------------------
@@ -29,436 +38,330 @@ Primary Output: CADD Scores
 Location
 ~~~~~~~~
 
-``results/cadd_scores/chr*.tsv.gz``
+``results/cadd_scores/chr<N>.tsv.gz`` with a tabix index ``chr<N>.tsv.gz.tbi``, one file per chromosome in
+``chromosomes.score``. ``results/cadd_scores/scoring_summary.txt`` lists the files and the number of variants.
 
 Format
 ~~~~~~
 
-Tab-separated values, bgzip-compressed, tabix-indexed:
+Tab-separated, bgzip-compressed, sorted by position and indexed with ``tabix -s1 -b2 -e2``. The first line
+is a header that starts with ``#`` (the values below are illustrative):
 
 .. code-block:: text
 
-   CHROM  POS      REF  ALT  CADD_SCORE
-   1      1000000  A    G    12.5
-   1      1000100  C    T    25.3
-   1      1000200  G    A    8.2
-   1      1000300  T    C    15.7
+   #Chrom  Pos      Ref  Alt  RAW         PHRED
+   1       1000000  A    G    0.31264820  12.50417093
+   1       1000001  A    C    0.18823901  8.20331215
 
-**Columns**:
-* ``CHROM``: Chromosome
-* ``POS``: Position (1-based)
-* ``REF``: Reference allele
-* ``ALT``: Alternate allele
-* ``CADD_SCORE``: PHRED-scaled deleteriousness score
+Columns:
 
-PHRED Score Interpretation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
+* ``Chrom``: chromosome, as named in your reference (for example ``1``)
+* ``Pos``: position (1-based)
+* ``Ref``, ``Alt``: reference and alternative allele
+* ``RAW``: the model's predicted probability that the variant belongs to the simulated class
+* ``PHRED``: rank-based score derived from ``RAW`` (below)
 
-CADD scores are PHRED-scaled, similar to quality scores:
+PHRED score interpretation
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Variants are ranked by ``RAW`` over **all possible SNPs of the scored chromosomes**, highest first, and
+converted with
+
+.. code-block:: text
+
+   PHRED = -10 * log10(rank / total)          (rank 1 = highest RAW score)
 
 .. list-table::
    :header-rows: 1
    :widths: 20 30 50
-   
-   * - PHRED Score
-     - Percentile
-     - Interpretation
+
+   * - PHRED
+     - Share of all possible SNPs with an equal or higher score
+     - Reading
    * - 10
-     - Top 10%
-     - Moderately deleterious
-   * - 15
-     - Top 3%
-     - Likely deleterious
+     - 10 %
+     - Top decile of the genome
    * - 20
-     - Top 1%
-     - Deleterious
-   * - 25
-     - Top 0.3%
-     - Highly deleterious
+     - 1 %
+     - Top percent
    * - 30
-     - Top 0.1%
-     - Very highly deleterious
-   * - 40+
-     - Top 0.01%
-     - Among most deleterious
+     - 0.1 %
+     - Top per mille
+   * - 40
+     - 0.01 %
+     - Among the very highest scores
 
-**PHRED Calculation**:
-
-.. code-block:: text
-
-   PHRED = -10 * log10(1 - rank/total)
-
-Where rank is the variant's position when sorted by raw deleteriousness score.
+A PHRED score is a **relative rank within this species' own genome-wide set**. It is not an absolute
+probability, and thresholds are not comparable between species or between different trained models.
+Because ranks are taken over the chromosomes you scored (``chromosomes.score``), score all chromosomes you
+want to compare in one run.
 
 Using CADD Scores
 -----------------
 
-Query Specific Variants
+Query specific variants
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
-   # Single position
+   # Single position (use the chromosome name exactly as in the file)
    tabix results/cadd_scores/chr1.tsv.gz 1:1000000-1000000
-   
+
    # Region
    tabix results/cadd_scores/chr1.tsv.gz 1:1000000-2000000
-   
-   # Multiple regions from file
+
+   # Several regions from a BED file
    tabix -R regions.bed results/cadd_scores/chr1.tsv.gz
 
-Filter by Score Threshold
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+Filter by score threshold
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+PHRED is the 6th column, and the first line is a header:
 
 .. code-block:: bash
 
-   # Extract high-impact variants (CADD > 20)
-   zcat results/cadd_scores/chr1.tsv.gz | awk '$5 > 20' > high_impact.tsv
-   
-   # Count variants by threshold
-   for threshold in 10 15 20 25 30; do
-       count=$(zcat results/cadd_scores/chr*.tsv.gz | awk -v t=$threshold '$5 > t' | wc -l)
-       echo "CADD > $threshold: $count variants"
+   # Variants in the top 1 % (PHRED >= 20)
+   zcat results/cadd_scores/chr1.tsv.gz | awk '!/^#/ && $6 >= 20' > top1pct.tsv
+
+   # Count variants above several thresholds
+   for t in 10 20 30; do
+       n=$(zcat results/cadd_scores/chr*.tsv.gz | awk -v t=$t '!/^#/ && $6 >= t' | wc -l)
+       echo "PHRED >= $t: $n variants"
    done
 
-Annotate Your VCF
-~~~~~~~~~~~~~~~~~
-
-Add CADD scores to your variant callset:
+Annotate a VCF
+~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
-   # Create VCF header
-   echo '##INFO=<ID=CADD,Number=1,Type=Float,Description="CADD deleteriousness score">' > header.txt
-   
-   # Annotate VCF
-   bcftools annotate -a results/cadd_scores/chr1.tsv.gz \
-     -c CHROM,POS,REF,ALT,CADD \
-     -h header.txt \
-     input.vcf.gz -Oz -o annotated.vcf.gz
+   echo '##INFO=<ID=CADD,Number=1,Type=Float,Description="omniCADD PHRED score">' > header.txt
 
-Score Distribution
+   # '-' skips the RAW column; chromosome names must match between the VCF and the score file
+   bcftools annotate -a results/cadd_scores/chr1.tsv.gz \
+       -c CHROM,POS,REF,ALT,-,CADD \
+       -h header.txt \
+       input.vcf.gz -Oz -o annotated.vcf.gz
+
+Score distribution
 ~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
-   # Generate score histogram
-   zcat results/cadd_scores/chr*.tsv.gz | \
-     awk '{print $5}' | \
-     sort -n | \
-     uniq -c | \
-     awk '{print $2"\t"$1}' > score_distribution.txt
+   zcat results/cadd_scores/chr*.tsv.gz | awk '!/^#/ {printf "%d\n", $6}' | sort -n | uniq -c
 
 Intermediate Outputs
 --------------------
 
-Ancestral Sequences
+Ancestral sequences
 ~~~~~~~~~~~~~~~~~~~
 
-**Location**: ``results/ancestral_seq/{ancestor_name}/``
+``results/ancestral_seq/<name_ancestor>/chr<N>.fa``: one FASTA file per chromosome with the ancestral
+sequence in reference coordinates. Used to derive and to simulate variants.
 
-**Format**: FASTA, one file per chromosome
+Sorted alignments
+~~~~~~~~~~~~~~~~~
 
-.. code-block:: text
+``results/alignment/sorted/chr<N>.maf.lz4``: the processed multi-species alignment per chromosome, with the
+marked ancestor row, lz4-compressed. Read it with ``lz4 -dc``. It is the input of the ancestor extraction
+and of the conservation analysis. ``results/alignment/`` also holds the intermediates of every processing
+step; they are large (see `Data retention`_).
 
-   >1
-   ATCGATCGATCGATCG...
-
-**Use**: Reference for deriving and simulating variants
-
-Derived Variants
+Derived variants
 ~~~~~~~~~~~~~~~~
 
-**Location**: ``results/derived_variants/singletons/``
+``results/derived_variants/``: ``raw/chr<N>.vcf`` (all derived variants), ``singletons/chr<N>.vcf`` (isolated
+SNPs, **used for training**) and ``series/chr<N>.vcf`` (adjacent SNPs). Allele frequencies are in
+``results/processed_population_frequency/chr<N>.frq``.
 
-**Format**: VCF, one file per chromosome
-
-**Columns**: Standard VCF format
-
-**Use**: Negative training examples (benign class)
-
-**Count**: Typically 100k-5M variants depending on genome and population
-
-Simulated Variants
+Simulated variants
 ~~~~~~~~~~~~~~~~~~
 
-**Location**: ``results/simulated_variants/trimmed_snps/``
-
-**Format**: VCF, one file per chromosome
-
-**Use**: Positive training examples (deleterious class)
-
-**Count**: Typically 500k-20M variants (5x overestimation)
+``results/simulated_variants/``: ``params.pckl`` (the mutation model), ``raw_snps/``, ``filtered_snps/`` and
+``trimmed_snps/chr<N>.vcf`` (**used for training**). Quality-control logs are written to
+``results/visualisation/``.
 
 Annotations
 ~~~~~~~~~~~
 
-**VEP Annotations**:
-
 .. code-block:: text
 
-   results/annotations/vep/derived/chr*.vcf.gz
-   results/annotations/vep/simulated/chr*.vcf.gz
+   results/annotation/vep/{derived,simulated}/chr<N>_vep.tsv         # functional annotation (VEP)
+   results/annotation/snpeff/{derived,simulated}/chr<N>_snpeff.tsv   # functional annotation (SnpEff)
+   results/annotation/gerp/chr<N>/chr<N>-<part>.rates.parsed          # GERP per chunk
+   results/annotation/phast/{phastCons,phyloP}/chr<N>/chr<N>-<part>.<tool>.bed   # per chunk
+   results/annotation/constraint/constraint_chr<N>.bed               # all conservation scores per position
 
-**PHAST Conservation**:
+``constraint_chr<N>.bed`` is a space-separated table with the columns
+``chr start end GERP_NS GERP_RS phastCons phyloP``, one row per aligned reference position.
 
-.. code-block:: text
+Annotated variant tables
+~~~~~~~~~~~~~~~~~~~~~~~~
 
-   results/annotations/phast/phastCons/chr*.bed
-   results/annotations/phast/phyloP/chr*.bed
+``results/dataset/{derived,simulated}/chr<N>_annotated.tsv``: tab-separated, one row per variant, with all
+functional annotation columns and the four conservation scores. This is the table that is turned into model
+input.
 
-**GERP Scores**:
+Model input
+~~~~~~~~~~~
 
-.. code-block:: text
+Per type and chromosome, three files in ``results/dataset/{derived,simulated}/``:
 
-   results/annotations/gerp/chr*.tsv
-
-Feature Matrices
-~~~~~~~~~~~~~~~~
-
-**Location**: ``results/dataset/``
-
-**Format**: Numpy NPZ (sparse matrices)
-
-.. code-block:: text
-
-   results/dataset/derived/chr1.npz
-   results/dataset/simulated/chr1.npz
-   results/dataset/imputation_dict.txt
-
-**Contents**:
-* Sparse feature matrices (samples × features)
-* Feature names
-* Sample labels
-
-**Load with Python**:
+* ``chr<N>.npz``: sparse feature matrix (variants x features), written with ``scipy.sparse.save_npz``
+* ``chr<N>.npz.meta.csv.gz``: the label ``y`` (0 derived, 1 simulated) and the metadata columns, same row
+  order as the matrix
+* ``chr<N>.npz.columns.csv``: the feature names, one comma-separated line
 
 .. code-block:: python
 
-   import numpy as np
+   import pandas as pd
    from scipy.sparse import load_npz
-   
-   # Load feature matrix
-   data = np.load('results/dataset/derived/chr1.npz', allow_pickle=True)
-   features = load_npz('results/dataset/derived/chr1_features.npz')
-   labels = data['labels']
+
+   prefix = "results/dataset/derived/chr1"
+   X = load_npz(prefix + ".npz")                                   # scipy CSR matrix
+   meta = pd.read_csv(prefix + ".npz.meta.csv.gz", na_values=["-"])
+   columns = open(prefix + ".npz.columns.csv").read().strip().split(",")
+
+``results/dataset/imputation_dict.txt`` holds the column means used for imputation as a Python dictionary
+(``ast.literal_eval`` reads it). Keep it: genome-wide scoring must use exactly the same values.
+``results/dataset/fold_<i>.npz`` (with ``.meta.csv.gz`` and ``.columns.csv``) are the cross-validation folds.
 
 Model Output
 ------------
 
-Trained Model
-~~~~~~~~~~~~~
-
-**Location**: ``results/models/``
-
-**Files**:
-* ``final_model.pkl`` - Trained logistic regression classifier
-* ``feature_scaler.pkl`` - Feature standardization parameters
-* ``feature_coefficients.tsv`` - Feature weights
-
-**Load Model**:
-
-.. code-block:: python
-
-   import joblib
-   
-   model = joblib.load('results/models/final_model.pkl')
-   scaler = joblib.load('results/models/feature_scaler.pkl')
-   
-   # Use model
-   probabilities = model.predict_proba(X_test)
-
-Model Evaluation
-~~~~~~~~~~~~~~~~
-
-**Location**: ``results/models/evaluation_summary.txt``
-
-**Contents**:
-
-.. code-block:: text
-
-   Cross-Validation Results:
-   ========================
-   Fold 1: AUC=0.89, Accuracy=0.85
-   Fold 2: AUC=0.91, Accuracy=0.87
-   Fold 3: AUC=0.88, Accuracy=0.84
-   Fold 4: AUC=0.90, Accuracy=0.86
-   Fold 5: AUC=0.89, Accuracy=0.85
-   
-   Mean AUC: 0.894 ± 0.011
-   
-   Best Parameters:
-   ================
-   C: 1.0
-   max_iter: 2000
-
-Feature Coefficients
-~~~~~~~~~~~~~~~~~~~~
-
-**Location**: ``results/models/feature_coefficients.tsv``
-
-**Format**:
-
-.. code-block:: text
-
-   Feature                    Coefficient
-   VEP_consequence_missense    0.45
-   PHAST_conservation          0.38
-   GERP_score                  0.32
-   VEP_SIFT_score             -0.28
-   ...
-
-**Interpretation**:
-* Positive coefficient = associated with deleteriousness
-* Negative coefficient = associated with benign
-* Magnitude = feature importance
-
-Summary Reports
----------------
-
-HTML Visualization
-~~~~~~~~~~~~~~~~~~
-
-**Location**: ``output/{species_comparison}.html``
-
-**Contents**:
-* Variant statistics (counts, Ti/Tv ratios)
-* Interactive genome ideogram
-* Phylogenetic tree visualization
-* CDS coverage (if annotation provided)
-* Summary tables
-
-**Open in Browser**:
-
-.. code-block:: bash
-
-   # macOS
-   open output/pig_cow.html
-   
-   # Linux
-   firefox output/pig_cow.html
-   
-   # Or transfer to local machine
-   scp cluster:path/to/output/pig_cow.html .
-
-Quality Control Figures
-~~~~~~~~~~~~~~~~~~~~~~~~
-
-**Location**: ``results/figures/``
-
-**Plots**:
-* ``column_analysis/relevance.tsv`` - Feature importance
-* ``score_distributions/`` - CADD score distributions
-* ``training_curves/`` - Model training progress
-
-Export and Share
-----------------
-
-Compress Final Scores
-~~~~~~~~~~~~~~~~~~~~~
-
-.. code-block:: bash
-
-   # Create distributable archive
-   tar -czf cadd_scores_pig_v1.tar.gz results/cadd_scores/
-   
-   # With MD5 checksum
-   md5sum cadd_scores_pig_v1.tar.gz > cadd_scores_pig_v1.tar.gz.md5
-
-Output File Sizes
------------------
-
-Typical file sizes for a mammalian genome:
+``results/model/<subset>/`` (``All`` unless you define ``model.column_subsets``):
 
 .. list-table::
    :header-rows: 1
-   
-   * - Output
-     - Per Chromosome
-     - Whole Genome
-   * - Ancestral sequence
-     - 50-150 MB
-     - 1-3 GB
-   * - Derived variants
-     - 5-20 MB
-     - 100-500 MB
-   * - Simulated variants
-     - 20-100 MB
-     - 500 MB-2 GB
-   * - VEP annotations
-     - 10-50 MB
-     - 200 MB-1 GB
-   * - PHAST scores
-     - 100-300 MB
-     - 2-6 GB
-   * - GERP scores
-     - 100-300 MB
-     - 2-6 GB
-   * - Feature matrices
-     - 200-500 MB
-     - 4-10 GB
-   * - **CADD scores**
-     - **500 MB-2 GB**
-     - **10-40 GB**
-   * - Model files
-     - N/A
-     - 10-100 MB
+   :widths: 38 62
 
-**Total storage**: 50-150 GB for complete pipeline outputs
+   * - File
+     - Content
+   * - ``full.mod.pickle``
+     - The final scikit-learn ``LogisticRegression`` (Python pickle)
+   * - ``full.scaler.pickle``
+     - The ``StandardScaler`` fitted on the training data (Python pickle)
+   * - ``full.mod.weights.csv``
+     - Feature weights, columns ``name,weight``
+   * - ``fold_<i>_<C>C_<iter>iter.mod.pickle`` ``.weights.csv``
+     - Model and weights for each cross-validation fold and parameter combination
+   * - ``fold_<i>_<C>C_<iter>iter.mod.stats.txt``
+     - Confusion matrix, classification report and ROC-AUC on the held-out fold
+   * - ``fold_<i>_<C>C_<iter>iter.mod.pred.csv.gz``
+     - Held-out predictions: ``y_true``, ``y_pred``, ``y_pred_prob``
+   * - ``model_evaluation_summary.tsv``
+     - ROC-AUC per parameter combination, mean and spread over the folds
+   * - ``best_parameters.json``
+     - Best combination by mean ROC-AUC: ``c``, ``max_iter``, ``mean_auc``, ``std_auc``
 
-Data Retention
+Load the final model:
+
+.. code-block:: python
+
+   import pickle
+
+   with open("results/model/All/full.mod.pickle", "rb") as f:
+       model = pickle.load(f)
+   with open("results/model/All/full.scaler.pickle", "rb") as f:
+       scaler = pickle.load(f)
+
+   probability = model.predict_proba(scaler.transform(X))[:, 1]   # X as loaded above
+
+Reading the results
+~~~~~~~~~~~~~~~~~~~
+
+* **ROC-AUC** in ``model_evaluation_summary.tsv`` and the ``.stats.txt`` files measures how well the model
+  separates derived from simulated variants on data it did not train on. Compare parameter combinations by
+  it. Note that the task is not "pathogenic versus benign": a good AUC means the model learned the difference
+  between real and unselected mutations.
+* **Final parameters**: ``final_model`` uses ``model.final_params`` from the configuration. If
+  ``best_parameters.json`` differs, update the configuration and rerun ``final_model``.
+* **Weights** (``full.mod.weights.csv``): features are scaled to unit variance, so weights of different
+  features are comparable. A positive weight raises the predicted probability of the simulated, "unselected"
+  class. Large absolute weights mark the features that matter most.
+
+Reports and Quality Control
+---------------------------
+
+* ``results/visualisation/stats_report.html``: the summary report (open it in a browser, or copy it from the
+  cluster with ``scp``). It describes the ancestor node, the distribution of simulated and derived variants
+  over the genome, ancestor coverage, variant counts and mutation types.
+* ``results/figures/column_analysis/``: tables on the relevance and correlation of the annotation columns
+  (``relevance.tsv`` and ``*_corr.tsv``).
+* ``results/gene_prediction/``: Augustus gene models and quality reports, if gene prediction is enabled.
+* ``results/logs/<rule>/``: log of every job. On a cluster, see :doc:`HPC_SETUP` for finding the job output.
+
+File Sizes
+----------
+
+Sizes depend strongly on the genome, the number of variants and the alignment. Measured on the domestic pig
+(Sscrofa11.1, largest chromosome chr1, 44-species alignment):
+
+.. list-table::
+   :header-rows: 1
+
+   * - File
+     - Size
+   * - ``dataset/derived/chr1_annotated.tsv``
+     - 0.9 GB (8.8 million variants)
+   * - ``dataset/simulated/chr1_annotated.tsv``
+     - 0.8 GB (8.1 million variants)
+
+Plan for several hundred GB in total: the alignment intermediates and the genome-wide scoring intermediates
+are the largest.
+
+Data retention
 --------------
 
-Essential Files (Keep)
-~~~~~~~~~~~~~~~~~~~~~~
+Keep
+~~~~
 
-* ✅ ``results/cadd_scores/`` - Final scores
-* ✅ ``results/models/`` - Trained model
-* ✅ ``output/*.html`` - Summary reports
-* ✅ ``results/dataset/imputation_dict.txt`` - For reproducibility
+* ``results/cadd_scores/``: the final scores
+* ``results/model/`` (at least ``full.*`` and ``best_parameters.json``) and ``results/dataset/imputation_dict.txt``:
+  needed to reproduce or extend the scoring
+* ``results/visualisation/stats_report.html`` and the configuration files you used
 
-Can Be Deleted
-~~~~~~~~~~~~~~
+Can be deleted once the final scores exist
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-* ⚪ ``results/ancestral_seq/`` - Can regenerate from alignment
-* ⚪ ``results/derived_variants/`` - Can regenerate from VCF
-* ⚪ ``results/simulated_variants/`` - Can regenerate
-* ⚪ ``results/annotations/`` - Can regenerate (slow)
-* ⚪ ``results/dataset/`` - Can regenerate from annotations
+These are not removed automatically. If you need them again (for example after changing a script), Snakemake
+recomputes them.
 
-Cleanup Command
+* the alignment intermediates ``results/alignment/{cleaned_maf,marked_ancestor,dedup,row_ordered,merged,stranded}/``
+  (very large)
+* ``results/whole_genome_variants/``, ``results/whole_genome_annotations/`` and ``results/dataset/whole_genome_snps/``
+* ``results/dataset/{derived,simulated}/chr*.npz*`` and ``results/dataset/fold_*`` (can be rebuilt from the
+  annotated tables)
+
+Keep ``results/alignment/sorted/`` if you may rerun the conservation analysis or the ancestor extraction.
+Per-chunk temporary files (GERP rates, ``.wig`` files, per-block VEP output) are removed automatically.
+
+Cleanup example
 ~~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
-   # Remove intermediate files (saves ~70% storage)
-   rm -rf results/ancestral_seq/
-   rm -rf results/derived_variants/
-   rm -rf results/simulated_variants/
-   rm -rf results/annotations/
-   
-   # Keep only final outputs
-   # results/cadd_scores/ (~20 GB)
-   # results/models/ (~100 MB)
-   # output/ (~10 MB)
+   # only after results/cadd_scores/ is complete and checked
+   rm -rf results/alignment/{cleaned_maf,marked_ancestor,dedup,row_ordered,merged,stranded}
+   rm -rf results/whole_genome_variants results/whole_genome_annotations results/dataset/whole_genome_snps
 
 Citing Outputs
 --------------
 
 When publishing results using omniCADD scores:
 
-**Method Description**:
+**Method description**:
 
-   "Variant deleteriousness was assessed using omniCADD scores [cite this repo], 
-   a machine learning framework based on the CADD methodology (Kircher et al. 2014) 
-   adapted for [species]. CADD scores were computed using functional annotations 
-   from Ensembl VEP (McLaren et al. 2016) and conservation metrics from PHAST and GERP."
+   "Variant deleteriousness was assessed using omniCADD scores [cite this repository], a machine-learning
+   framework based on the CADD methodology (Kircher et al. 2014) adapted for [species]. Scores were computed
+   from functional annotations by Ensembl VEP (McLaren et al. 2016) and conservation metrics from PHAST and
+   GERP."
 
-**Data Availability**:
+**Data availability**:
 
    "Genome-wide CADD scores for [species] are available at [DOI/URL]."
 
 See Also
 --------
 
-* :doc:`workflow` - How outputs are generated
+* :doc:`workflow` - how the outputs are generated
+* :doc:`configuration` - settings that determine them

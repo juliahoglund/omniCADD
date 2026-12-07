@@ -1,96 +1,34 @@
-# Multi-Species Alignment Directory
+# Multi-species alignment directory
 
-This directory should contain multi-species alignments in MAF (Multiple Alignment Format).
+Put the alignment of your species with related species here, as **Ensembl EPO** MAF files. See
+[../README.md](../README.md#2-multi-species-alignment-alignment) for why EPO is required (the blocks carry the trees and
+ancestral sequences that the ancestor is derived from).
 
-## Required Format
+## Format
 
-**File format**: MAF, gzipped (`.maf.gz`)  
-**Coordinate system**: Reference-based (your species will become the reference)
-**Minimum species**: 3+ (reference + 2 outgroups recommended)
+- MAF, gzipped (`.maf.gz`), one file per alignment region as delivered by Ensembl, in one folder, for example
+  `resources/alignment/44_mammals.epo/` (file names look like `44_mammals.epo.1_1.maf.gz`)
+- The alignment must contain your reference species and the two species used to define the ancestor
+- Configure folder and type with `ancestral_sequence.alignment.alignments.<name>.path` / `.type`, and list the species to keep
+  in `species_order` (species that are not listed are removed)
 
-## Download Instructions
+## Download (Ensembl EPO)
 
-### Option 1: Ensembl EPO Alignments (Recommended)
-
-#### Available EPO Alignments:
-
-**Mammals**:
 ```bash
-# 44-way eutherian mammals (pig, cow, horse, human, mouse, etc.)
-wget -r -nd --no-parent -e robots=off \
-  -A '44_mammals.epo.*.maf.gz' \
+cd resources/alignment
+# 44 eutherian mammals
+wget -r -nd --no-parent -e robots=off -A '44_mammals.epo.*.maf.gz' \
   https://ftp.ensembl.org/pub/current_maf/ensembl-compara/multiple_alignments/44_mammals.epo/
 ```
 
-**Primates**:
-```bash
-# 22-way primates
-wget -r -nd --no-parent -e robots=off \
-  -A '22_primates.epo.*.maf.gz' \
-  https://ftp.ensembl.org/pub/current_maf/ensembl-compara/multiple_alignments/22_primates.epo/
-```
+Other EPO alignments are published in the same directory of the Ensembl FTP site (for example `22_primates.epo`,
+`12_fish.epo`, `34_amniotes.epo`). When you use another alignment, set the species labels, `species_order`, the species
+codes `sp1_tree_ab` and `sp2_tree_ab` and the matching tree accordingly.
 
-**Fish**:
-```bash
-# 12-way fish
-wget -r -nd --no-parent -e robots=off \
-  -A '12_fish.epo.*.maf.gz' \
-  https://ftp.ensembl.org/pub/current_maf/ensembl-compara/multiple_alignments/12_fish.epo/
-```
+## Alignments that are not EPO
 
-**Amniotes**:
-```bash
-# 34-way amniotes (mammals + birds + reptiles)
-wget -r -nd --no-parent -e robots=off \
-  -A '34_amniotes.epo.*.maf.gz' \
-  https://ftp.ensembl.org/pub/current_maf/ensembl-compara/multiple_alignments/34_amniotes.epo/
-```
+Alignments without per-block trees and ancestral sequences (for example UCSC Multiz) cannot be used for the ancestor
+step. For species that are not in an EPO alignment, see the alignment-free workflow
+(`docs/BUILD_ALIGNMENT_WORKFLOW.md`, under development).
 
-### Option 2: UCSC Multiz Alignments
-
-For species with UCSC genome assemblies:
-
-```bash
-# Example: Human 100-way alignment
-wget -r -nd --no-parent \
-  https://hgdownload.soe.ucsc.edu/goldenPath/hg38/multiz100way/maf/
-```
-
-### Option 3: Custom Alignment (Alignment-Free Branch)
-
-If your species is not in public alignments, see:
-- **Alignment-free branch** documentation (under development)
-
-## File Structure
-
-Alignment files can be:
-
-1. **Per-chromosome**: `44_mammals.epo.chr1.maf.gz`, `chr2.maf.gz`, ...
-2. **Whole genome**: `alignment.maf.gz`
-3. **By region**: Pipeline handles both
-
-## Alignment Quality Considerations
-
-### Species Selection:
-- **Close relatives**: Better ancestral reconstruction
-- **Diverse phylogeny**: Improved conservation detection
-- **Minimum 3 species**: Reference + 2 outgroups
-- **Optimal 10-50 species**: Balance quality vs. computation
-
-### Alignment Quality:
-- **EPO alignments**: Highest quality, strand-aware
-- **Multiz**: Good quality, widely available
-- **Custom**: Quality depends on tools and parameters
-
-## Disk Space Requirements
-
-| Alignment | Species | Size (Compressed) | Size (Decompressed) |
-|-----------|---------|-------------------|---------------------|
-| 44 mammals EPO | 44 | ~280 GB | ~2 TB |
-| 22 primates EPO | 22 | ~120 GB | ~800 GB |
-| 12 fish EPO | 12 | ~50 GB | ~300 GB |
-| UCSC 100-way | 100 | ~500 GB | ~3 TB |
-
-**Recommendation**: Keep files compressed; pipeline reads `.maf.gz` directly
-
-See [../README.md](../README.md) for complete setup instructions.
+Keep the files compressed; the pipeline reads `.maf.gz` directly.

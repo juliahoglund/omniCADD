@@ -1,164 +1,57 @@
 # Conda Environments
 
-This directory contains conda environment definitions for the omniCADD pipeline. Each environment is specialized for specific workflow steps to minimize dependency conflicts and installation time.
+This directory contains the conda environment definitions of the omniCADD pipeline. Rules select their
+environment with `get_conda_env("<name>")` (see `workflow/rules/common.smk`), and Snakemake creates the
+environments automatically when you run with `--use-conda`. The first run needs time and disk space to build
+them; use `--conda-prefix` (or `conda-prefix` in the cluster profile) to keep them on storage with enough quota.
+
+Tools that are installed via **containers** (GERP, PHAST, VEP, mafTools, SnpEff, Augustus) are not taken from these
+environments; see [`../docker/README.md`](../docker/README.md). For rules that can run either way, the conda
+environment is only used as a fallback when no container is configured.
 
 ## Environment Files
 
-### `ancestor.yml` - Ancestral Sequence Processing
-**Used in**: Step 1 (Extract Ancestor)
+| File | Python | Key packages | Used by (rules) |
+|------|--------|--------------|-----------------|
+| `alignment.yml` | 3.10 | minimap2, samtools, htsbox, bcftools, biopython, lz4, pigz | `clean_ambiguous`, `sort_by_chr`, `split_alignment`, and the alignment-building rules (`index_reference`, `align_species`, `filter_alignments`, `sort_bam`, `generate_consensus`) |
+| `ancestor.yml` | 3.10 | biopython, msaconverter, pyfaidx, samtools, htslib, lz4, pandas | `mark_ancestor`, `gen_ancestor_seq`, `prepare_reference_genome` |
+| `annotation.yml` | 3.10 | pandas, scipy, biopython, pysam, bedops (`wig2bed`), gffread, samtools, seqtk, ensembl-vep 112, phast, gerp, sift4g | Python/Perl scripts for annotation and dataset preparation: `prune_columns`, `convert_alignment`, `format_alignment`, `gerp2coords`, `wig2bed`, `combine_constraint`, `add_constraint_to_vep`, `add_constraint_to_snpeff`, `derive_impute_means`, `column_analysis`, `prepare_data`, `intersect_genomewide`, `prepare_whole_genome`, the SnpEff preparation and processing rules, `merge_vep_snpeff`, `fit_phylo_model`, `reconstruct_ancestor` |
+| `common.yml` | 3.10 | bcftools, vcftools, htslib, gsl, perl, pysam | General utilities: `freq_files`, `merge_by_chr`, `process_vep`, bgzip/tabix and decompression rules, `sort_raw_scores`, `format_cadd_scores`, `index_cadd_scores`, `summarize_cadd_scores`, `decompress_genome_fasta`, `index_fasta` and similar |
+| `gene_prediction.yml` | 3.10 | augustus, gffread, bedtools, samtools | `augustus_validate`, `convert_gff_to_gtf`, `prepare_annotation_for_snpeff` |
+| `model.yml` | 3.9 | scikit-learn, scipy, numpy, pandas, joblib, threadpoolctl (installed via the `pip:` section) | `fold_data`, `train_model`, `final_model`, `evaluate_models` |
+| `r_stats.yml` | R 4.3 | ggplot2, dplyr, tidyr, rmarkdown, knitr | `create_summary`, `create_datafiles` (summary report) |
+| `score.yml` | 3.10 | scikit-learn, pandas, numpy, scipy, biopython, natsort, bcftools, bedtools, gatk 3.6, java 8 | `generate_all_variants`, `score_variants`, `assign_phred_scores`, `process_genome_snpeff` |
+| `simulation.yml` | 3.10 | pysam, numpy, natsort, tqdm | `gen_derived`, `snp_filter`, `create_parameters`, `process_parameters`, `simulate_snps`, `simulate_indels`, `filter_variants`, `check_substitutions_rates`, `trim_vcf` |
 
-**Key Dependencies**:
-- `biopython` - Sequence manipulation and parsing
-- `pyfaidx` - FASTA indexing and retrieval
-- `lz4` - Compression for intermediate files
-- `msaconverter` - Multiple sequence alignment format conversion
-- `pandas`, `numpy` - Data processing
+The exact package lists, including pinned versions, are in the `.yml` files; they are the authority. The table
+above is a summary.
 
-**Purpose**: Process multi-species alignments to extract ancestral sequences
+## Notes
 
----
+- **VEP version**: `annotation.yml` installs VEP 112, but the VEP container used by default is release 111 and the
+  cache must match the VEP version that runs. If you rely on the conda fallback, use a matching cache.
+- **Channels**: environments use `conda-forge` and `bioconda` (some also `defaults`, `pytorch` or `r`). Use strict
+  channel priority:
 
-### `annotation.yml` - Variant Annotation Tools
-**Used in**: Step 5 (Annotate Variants)
+  ```yaml
+  channels:
+    - conda-forge
+    - bioconda
+    - defaults
+  channel_priority: strict
+  ```
 
-**Key Dependencies**:
-- `ensembl-vep` (v112+) - Variant Effect Predictor
-- `phast` - phyloFit, phastCons, phyloP conservation tools
-- `gerp` - GERP conservation scoring
-- `samtools`, `bcftools` - Variant file processing
-- `bedtools` - Genomic interval operations
-- `sift4g` - SIFT deleteriousness prediction
-- `tabix`, `htslib` - File indexing
-
-**Purpose**: Functional and conservation annotation of variants
-
-**Notes**:
-- VEP cache may need manual download if auto-install fails
-- GERP binaries may require Docker fallback on some systems
-
----
-
-### `model.yml` - Machine Learning
-**Used in**: Step 6 (Combine Annotations), Step 7 (Train Model), Step 8 (Score Variants)
-
-**Key Dependencies**:
-- `scikit-learn` - Logistic regression classifier
-- `pandas` - DataFrame operations
-- `numpy` - Numerical computing
-- `scipy` - Sparse matrix operations
-- `joblib` - Model serialization
-- `matplotlib`, `seaborn` - Visualization
-
-**Purpose**: Feature matrix manipulation, model training, and scoring
-
-**Notes**:
-- Supports sparse matrix operations for memory efficiency
-- Includes utilities for cross-validation and hyperparameter tuning
-
----
-
-### `score.yml` - Variant Generation & Filtering
-**Used in**: Step 8 (Score Variants)
-
-**Key Dependencies**:
-- `bcftools` - VCF manipulation
-- `bedtools` - Genomic operations
-- `gatk` (3.6) - Variant filtering
-- `samtools` - Reference genome processing
-- `scikit-learn` - Scoring with trained model
-- `tabix` - VCF indexing
-
-**Purpose**: Generate all possible variants and apply CADD scores
-
-**Notes**:
-- GATK version locked to 3.6 for compatibility
-- Includes VCF utilities for efficient variant generation
-
----
-
-### `simulation.yml` - Variant Simulation
-**Used in**: Step 3 (Simulate Variants)
-
-**Key Dependencies**:
-- `biopython` - Sequence manipulation
-- `vcftools` - VCF file processing
-- `bcftools` - VCF merging and filtering
-- `pandas` - Data processing
-
-**Purpose**: Simulate variants enriched for deleterious mutations (positive class)
-
-**Notes**:
-- Implements substitution rate models
-- Supports both SNP and INDEL (unstable!) simulation
-
----
-
-### `common.yml` - Utilities
-**Used in**: Multiple steps
-
-**Key Dependencies**:
-- `bgzip` - Block gzip compression
-- `tabix` - Tabix indexing
-- `bcftools` - VCF operations
-- `vcftools` - VCF utilities
-- `samtools` - SAM/BAM/CRAM tools
-
-**Purpose**: Common genomic utilities used across pipeline
-
-**Notes**:
-- Lightweight environment for quick operations
-- Used for file format conversions and indexing
-
----
-
-### `r_stats.yml` - R Environment for Reporting
-**Used in**: Step 4 (Summary Report)
-
-**Key Dependencies**:
-- `r-base` - R statistical environment
-- `r-rmarkdown` - Report generation
-- `r-ggplot2` - Data visualization
-- `r-ggtree` - Phylogenetic tree plotting
-- `r-tidyverse` - Data manipulation
-- `r-dt` - Interactive tables
-- `bioconductor-*` - Genomic R packages
-
-**Purpose**: Generate interactive HTML summary reports
-
-**Notes**:
-- Can be replaced with Docker container if installation issues occur
-- Requires X11 libraries for some plotting functions
-
----
+- **Isolation**: each environment is isolated to avoid dependency conflicts between, for example, the old
+  Python 3.9 stack of the model and the newer scripts elsewhere.
 
 ## Requirements
 
-### System Requirements
-- **Conda** or **Mamba** (mamba recommended for faster installation)
-- **Disk space**: ~20 GB for all environments combined
-- **RAM**: 4+ GB for environment solving
+- **Conda** or **Mamba** (mamba is faster at solving).
+- **Disk space**: plan roughly 20 GB for all environments together.
+- **RAM**: a few GB for solving the larger environments.
 
-### Channel Configuration
-Ensure proper channel priority in `~/.condarc`:
+Create all environments in advance, without running anything:
 
-```yaml
-channels:
-  - conda-forge
-  - bioconda
-  - defaults
-channel_priority: strict
+```bash
+snakemake --use-conda --conda-create-envs-only --cores 1 --configfile config/my_run.yaml -- <target files>
 ```
-
-## Environment Isolation
-
-Each environment is isolated to prevent dependency conflicts:
-
-- **VEP** and **PHAST** separated to avoid library conflicts
-- **Python 2.7** tools (mafTools) run in Docker
-- **R environment** isolated from Python tools
-
-## Future Improvements
-
-- [ ] Add GPU-accelerated variants for model training
-- [ ] Add pre-built containers for all environments
-- [ ] Update to latest VEP and tool versions

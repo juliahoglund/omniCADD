@@ -1,240 +1,148 @@
 # omniCADD Workflow
 
-This directory contains all components of the omniCADD pipeline: Snakemake rules, processing scripts, conda environments, and Docker containers.
+This directory contains the components of the omniCADD pipeline: Snakemake rules, scripts, conda
+environments and container definitions. The full documentation is on ReadTheDocs; the source is in
+[`docs/`](../docs/) (see [`workflow.rst`](../docs/workflow.rst) for the detailed step descriptions and
+[`configuration.rst`](../docs/configuration.rst) for all settings).
 
-## Workflow Structure
+## Structure
 
 ```
 workflow/
-├── rules/          # Snakemake rule files (one per workflow step)
-├── scripts/        # Python/Perl/R scripts organized by step
-├── envs/           # Conda environment YAML files
-├── docker/         # Dockerfiles for problematic dependencies
+├── rules/          # Snakemake rule files, one per module (+ shared helpers)
+├── scripts/        # Python/Perl/R scripts, one folder per module
+├── envs/           # Conda environment definitions
+├── docker/         # Dockerfiles for tools that run in containers
 └── README.md       # This file
 ```
 
+The entry point is the `snakefile` in the repository root.
+
 ## Pipeline Steps
 
-The omniCADD workflow consists of 8 steps:
+The workflow has eight steps. Each step is implemented by one or more rule files, with its scripts in the
+folder of the same module name.
 
-### Step 1: Extract Ancestral Sequences
-**Rule**: `1_extract_ancestor.smk`  
-**Purpose**: Reconstruct most recent common ancestor (MRCA) sequences from multi-species alignments
+| Step | Purpose | Rule files (`rules/`) | Scripts (`scripts/`) |
+|------|---------|-----------------------|----------------------|
+| 1 | Ancestral sequence | `ancestral_generation.smk` (alternatives: `ancestral_reconstruction.smk`, `alignment_generation.smk`) | `ancestral_generation/` |
+| 2 | Derive variants | `variant_derivation.smk` | `variant_derivation/` |
+| 3 | Simulate variants | `variant_simulation.smk` | `variant_simulation/` |
+| 4 | Summary report | `summary_report.smk` | `summary_report/` |
+| 5 | Annotate variants | `vep_annotation.smk`, `snpeff_annotation.smk`, `gene_prediction.smk`, `gerp_annotation.smk`, `phast_annotation.smk`, `prepare_annotation.smk` | `vep_annotation/`, `snpeff_annotation/`, `gerp_annotation/`, `phast_annotation/` |
+| 6 | Combine annotations, prepare model data | `combine_annotations.smk`, `data_preparation.smk` | `combine_annotations/` |
+| 7 | Train and test the model | `train_test_model.smk` | `train_test_model/` |
+| 8 | Score all variants | `score_variants.smk` | `score_variants/` |
 
-**Process**:
-- Clean MAF alignment files (remove ambiguous nucleotides, gaps)
-- Identify ancestral node between species of interest and comparison species
-- Deduplicate sequences, reorder species, correct strand orientation
-- Sort alignment blocks and extract ancestor sequences
+Shared helpers: `config_helpers.smk` (data-tier presets and which rules are included) and `common.smk`
+(input-file selection and `get_resource()` / `get_conda_env()`). Generic helper scripts are in `scripts/utilities/`.
 
-**Key Scripts**: `step_1_extract_ancestor/*.py`  
-**Inputs**: EPO alignments (MAF format), phylogenetic tree  
-**Outputs**: `results/ancestral_seq/{ancestor_name}/chr*.fa`
+### Step 1: Ancestral sequence
+Reconstruct the ancestor shared by the species of interest and a comparison species from a multi-species
+alignment: clean the alignment (`clean_ambiguous`), mark the ancestor row (`mark_ancestor`), deduplicate
+(`maf_df`), order the species (`maf_ro`), merge per chromosome (`sort_by_chr`), orient strands (`maf_str`),
+sort blocks (`maf_sorter`) and extract the sequence (`gen_ancestor_seq`).
+**Output**: `results/ancestral_seq/<name_ancestor>/chr<N>.fa` and `results/alignment/sorted/chr<N>.maf.lz4`.
 
----
+### Step 2: Derive variants
+Find population variants that differ from the ancestor (five cases, see
+[`scripts/variant_derivation/README.md`](scripts/variant_derivation/README.md)) and keep isolated SNPs.
+**Output**: `results/derived_variants/singletons/chr<N>.vcf`.
 
-### Step 2: Derive Variants
-**Rule**: `2_derive_variants.smk`  
-**Purpose**: Identify derived variants from population VCF data
+### Step 3: Simulate variants
+Estimate substitution rates from ancestor versus reference and simulate unselected SNPs with the same
+spectrum (rates scaled by `overestimation_factor`, default 5; algorithm from Kircher et al. 2014).
+**Output**: `results/simulated_variants/trimmed_snps/chr<N>.vcf`.
 
-**Process**:
-1. Extract high-frequency variants (>90% AF) from population VCF
-2. Apply 5-case logic comparing ancestor, reference, and population alleles
-3. Filter for singleton SNPs (remove clustered variants)
+### Step 4: Summary report
+HTML report on the ancestor and on simulated and derived variants (R).
+**Output**: `results/visualisation/stats_report.html`.
 
-**Key Scripts**: `step_2_derive_variants/*.py`  
-**Inputs**: Population VCF, reference genome, ancestral sequences  
-**Outputs**: `results/derived_variants/singletons/chr*.vcf`  
-**Note**: Assumes population-level VCF with allele frequencies
+### Step 5: Annotate variants
+Functional annotation with VEP (container) or SnpEff, and conservation scores computed on the sorted alignment:
+the alignment is split into `n_chunks` chunks per chromosome (checkpoint `split_alignment`), converted to FASTA,
+pruned to reference positions, and scored with GERP (`gerpcol`) and phast (`phyloFit`, `phastCons`, `phyloP`).
+**Output**: `results/annotation/{vep,snpeff}/{type}/chr<N>_*.tsv` and per-chunk conservation files.
 
----
+### Step 6: Combine annotations and prepare model data
+Combine the chunk scores into `results/annotation/constraint/constraint_chr<N>.bed` (`combine_constraint`), join
+them to the functional annotation (`add_constraint_to_vep` / `add_constraint_to_snpeff`), derive imputation means
+and convert each table to a sparse model matrix (`prepare_data`).
+**Output**: `results/dataset/{derived,simulated}/chr<N>_annotated.tsv`, `chr<N>.npz` (+ `.meta.csv.gz`,
+`.columns.csv`) and `results/dataset/imputation_dict.txt`.
 
-### Step 3: Simulate Variants
-**Rule**: `3_simulate_variants.smk`  
-**Purpose**: Generate simulated variants enriched for deleterious mutations for model training
+### Step 7: Train and test the model
+Logistic regression (scikit-learn, L2) separating derived (label 0) from simulated (label 1) variants:
+stratified k-fold cross-validation over a grid of C values (`fold_data`, `train_model`, `evaluate_models`), then the
+final model on all folds with the parameters in `model.final_params`.
+**Output**: `results/model/All/full.mod.pickle`, `full.scaler.pickle`, `full.mod.weights.csv`,
+`model_evaluation_summary.tsv`, `best_parameters.json`.
 
-**Process**:
-1. Compute mutation parameters (substitution rates from ancestor ↔ reference)
-2. Scale parameters by overestimation factor (default 5x)
-3. Simulate SNPs and optionally INDELs per chromosome
-4. Filter variants on gaps or missing ancestral sequence
-
-**Key Scripts**: `step_3_simulate_variants/*.py`  
-**Inputs**: Reference genome, ancestral sequences  
-**Outputs**: `results/simulated_variants/trimmed_{snps|indels}/chr*.vcf`  
-**Algorithm**: Based on Kircher et al. 2014 original implementation
-
----
-
-### Step 4: Summary Report
-**Rule**: `4_summary_report.smk`  
-**Purpose**: Generate HTML visualization of genome and variant properties
-
-**Outputs**:
-- Variant statistics (SNP counts, transition/transversion ratios)
-- Ideogram-style genome graph
-- Phylogenetic tree visualization
-- Optional CDS coverage annotations (if GFF3/GTF provided)
-
-**Key Scripts**: `step_4_summary_report/*.Rmd`  
-**Tech Stack**: R with rmarkdown, ggplot2, ggtree  
-**Outputs**: `output/{species_comparison}.html`  
-**Note**: Can run in Docker container if R packages unavailable locally
-
----
-
-### Step 5: Annotate Variants
-**Rules**: `5_annotate_vars.smk`  
-**Purpose**: Apply functional and conservation annotations to variants
-
-**Annotation Types**:
-
-**A. Functional Annotation (VEP/SNPEff)**:
-- Variant effect prediction (missense, nonsense, etc.)
-- SIFT deleteriousness scores (when available, to be implemented)
-- Grantham matrix amino acid substitution severity
-
-**B. Conservation - PHAST**:
-- `phyloFit`: Train phylogenetic substitution models
-- `phastCons`: Conservation scores
-- `phyloP`: P-values for accelerated/conserved evolution
-
-**C. Conservation - GERP**:
-- `gerpcol`: Compute expected vs observed substitution rates
-- Map GERP rates to genomic coordinates
-
-**Key Scripts**: `step_5_annotate_variants/*.py`  
-**Inputs**: Derived/simulated variants, reference, alignments  
-**Outputs**: `results/annotations/{vep|phast|gerp}/*.tsv`
-
----
-
-### Step 6: Combine Annotations
-**Rule**: `6_combine_annotations.smk`  
-**Purpose**: Merge all annotations into unified feature matrices
-
-**Process**:
-1. Split alignments into manageable chunks (~10k positions)
-2. Convert MAF → FASTA format
-3. Prune alignment columns with excessive gaps in reference genome (to maintain correct bp positioning in downstream steps)
-4. Run GERP and PHAST on chunks in parallel
-5. Merge VEP + GERP + PHAST outputs
-6. Create sparse numpy NPZ datasets with feature matrices
-7. Calculate imputed values (configurable) for missing values
-8. Analyze feature relevance
-
-**Key Scripts**: `step_6_combine_annotations/*.py`  
-**Outputs**:
-- `results/dataset/{derived|simulated}/chr*.npz` (sparse matrices)
-- `results/dataset/imputation_dict.txt` (feature means)
-- `results/figures/column_analysis/relevance.tsv`
-
----
-
-### Step 7: Train & Test Model
-**Rule**: `7_train_test_model.smk`  
-**Purpose**: Build logistic regression classifier to predict deleteriousness
-
-**Process**:
-1. Split combined dataset into K folds
-2. K-fold cross-validation with grid search:
-3. Train final model on all data with best hyperparameters
-4. Export model, scaler, and feature coefficients
-
-**Key Scripts**: `step_7_train_test_model/*.py`  
-**Algorithm**: scikit-learn LogisticRegression with L2 regularization  
-**Outputs**:
-- `results/models/final_model.pkl`
-- `results/models/feature_scaler.pkl`
-- `results/models/feature_coefficients.tsv`
-
----
-
-### Step 8: Score Variants
-**Rule**: `8_score_variants.smk`  
-**Purpose**: Generate genome-wide PHRED-scaled CADD scores
-
-**Process**:
-1. Generate all possible SNPs per chromosome in blocks (~10k positions)
-2. Annotate all variants with VEP
-3. Intersect with conservation scores (PHAST, GERP)
-4. Prepare feature matrices for prediction
-5. Score variants using trained model (deleteriousness probability)
-6. Convert to PHRED scale: `PHRED = -10 * log10(1 - rank/total)`
-7. Merge blocks, sort, compress (bgzip), and index (tabix)
-
-**Key Scripts**: `step_8_score_variants/*.py`  
-**Outputs**:
-- `results/cadd_scores/chr*.tsv.gz` (tabix-indexed)
-- `results/cadd_scores/scoring_summary.txt`
-
----
+### Step 8: Score variants
+Generate every possible SNP in blocks (checkpoint `generate_all_variants`), annotate it, score it with the final
+model (RAW = predicted probability of the simulated class) and convert ranks to PHRED:
+`PHRED = -10 * log10(rank / total)` (rank 1 = highest RAW score).
+**Output**: `results/cadd_scores/chr<N>.tsv.gz` (tabix-indexed) and `scoring_summary.txt`.
 
 ## Data Flow
 
 ```
-External Resources → Step 1: Extract Ancestor
-                           ↓
-        ┌──────────────────┴──────────────────┐
-        ↓                                      ↓
-Step 2: Derive Variants              Step 3: Simulate Variants
-   (Real/Deleterious)                   (Neutral/Benign)
-        ↓                                      ↓
-        └──────────────────┬───────────────────┘
-                           ↓
-                  Step 5: Annotate
-                 (VEP, PHAST, GERP)
-                           ↓
-              Step 6: Combine Annotations
-                    (Feature Matrices)
-                           ↓
-             Step 7: Train Model (ML Classifier)
-                           ↓
-              Step 8: Score All Variants
-                           ↓
-                    CADD Scores
-```
+External resources → Step 1: Ancestral sequence
+                          ↓
+       ┌──────────────────┴──────────────────┐
+       ↓                                     ↓
+Step 2: Derive variants             Step 3: Simulate variants
+   (label 0)                            (label 1)
+       ↓                                     ↓
+       └──────────────────┬──────────────────┘
+                          ↓
+                Step 5: Annotate (VEP/SnpEff + GERP, phast)
+                          ↓
+                Step 6: Combine, prepare model data
+                          ↓
+                Step 7: Train and test the model
+                          ↓
+                Step 8: Score all variants → CADD scores
 
-Step 4 (Summary Report) runs independently after Steps 1-3.
+Step 4 (Summary report) needs steps 1-3 and is independent of the rest.
+```
 
 ## Conda Environments
 
-See [envs/README.md](envs/README.md) for detailed environment documentation.
+One environment per kind of work, created automatically with `--use-conda`. See
+[envs/README.md](envs/README.md) for contents and which rules use which.
 
-| Environment | Key Tools | Purpose |
-|-------------|-----------|---------|
-| `ancestor.yml` | biopython, pyfaidx, msaconverter | Alignment processing |
-| `annotation.yml` | ensembl-vep, phast, gerp | Variant annotation |
-| `model.yml` | scikit-learn, pandas, numpy | Machine learning |
-| `score.yml` | bcftools, bedtools, gatk | Variant generation |
-| `simulation.yml` | biopython, vcftools | Variant simulation |
-| `common.yml` | bgzip, tabix, bcftools | Utilities |
-| `r_stats.yml` | R, rmarkdown, ggplot2 | Reporting |
+| Environment | Used for |
+|-------------|----------|
+| `alignment.yml` | Alignment building and processing (minimap2, samtools, lz4) |
+| `ancestor.yml` | Marking and extracting the ancestor |
+| `annotation.yml` | Annotation glue, constraint tables, dataset preparation (Python/Perl) |
+| `common.yml` | General utilities (bcftools, vcftools, htslib) |
+| `gene_prediction.yml` | Augustus and gene-annotation helpers |
+| `model.yml` | Model training (scikit-learn) |
+| `score.yml` | Genome-wide variant generation and scoring |
+| `simulation.yml` | Variant derivation and simulation |
+| `r_stats.yml` | Summary report (R) |
 
-## Docker Containers
+## Containers
 
-Some dependencies require legacy software or complex builds. See [docker/README.md](docker/README.md).
-
-| Container | Purpose | Base Image |
-|-----------|---------|------------|
-| `mafTools` | Python 2.7 mafTools | Python 2.7 |
-| `GERP` | GERP conservation | biocontainers |
-| `sift4g` | SIFT4G scoring | biocontainers |
-| `renv` | Complete R environment | rocker/r-ver |
+Six tools run in containers, set through the `containers:` block of the run configuration (see
+[docker/README.md](docker/README.md)): `maftools`, `gerp`, `phast`, `vep`, `snpeff`, `augustus`. A missing entry
+means the rule runs without a container and fails because the tool is not installed.
 
 ## Current Limitations
 
-- ⚠️ **Alignment-free mode**: Rules not yet revised for alignment-free branch
-- ⚠️ **VEP cache**: Auto-installation may fail; manual download may be required
-- ⚠️ **Memory**: Large chromosomes may require 64+ GB RAM for annotation
-- ⚠️ **Python 2.7**: mafTools require legacy Python (Docker fallback stronglyrecommended)
+- **Alignment-free mode**: the rules for species without an alignment (`alignment_generation.smk`,
+  `ancestral_reconstruction.smk`) are still under development.
+- **VEP cache**: automatic installation may fail; use an existing cache and bind it into the container.
+- **Memory**: the largest chromosomes need a lot of memory (for the pig, sorting the chr1 alignment needs about
+  78 GB). The model stage loads all training chromosomes at once. See `config/resources.yaml`.
+- **SIFT**: not implemented yet.
 
 ## Future Development
 
 - Complete alignment-free rule integration
-- Improve checkpoint/resume functionality
-- Add dynamic resource allocation
-- Optimize memory usage for large genomes
-- Parallelize annotation steps further
+- Variant derivation without a population VCF
+- Reduce the memory use of the model stage
 
-For detailed script documentation, see README files in `scripts/step_*/` subdirectories.
+Per-folder details: `scripts/<module>/README.md`.

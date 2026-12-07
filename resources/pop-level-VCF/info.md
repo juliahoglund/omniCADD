@@ -1,26 +1,22 @@
-# Population-Level VCF Directory
+# Population-level VCF directory
 
-This directory should contain population-wide variant calls with allele frequency annotations.
+Put the variant calls of several individuals of your population here. The pipeline derives allele frequencies from
+the genotypes (with `vcftools --freq`); no `AF` field is needed.
 
 ## Requirements
 
-**File format**: VCF or BCF, optionally gzipped (`.vcf.gz`)  
-**Allele Frequency**: Must have AF (allele frequency) in INFO field  
-**Quality**: High-confidence variant calls from population sequencing
+- bgzip-compressed VCF (`.vcf.gz`) with the genotypes of multiple individuals
+- **One file per chromosome**, named according to the pattern in `generate_variants.population_vcf`, which must contain
+  `{chr}`, for example `chr{chr}.vcf.gz` or `DomPig_Chr{chr}.vcf.gz`
+- The chromosome name inside the VCF is `chrom_prefix` (alignment setting) plus the chromosome, for example `1` or `chr1`
+- Same reference build as `resources/genome/`
+- High-confidence calls; only SNPs are used (indels are removed)
 
-## File Structure
-
-### Option 1: Single VCF (All Chromosomes)
 ```
-population_all_chromosomes.vcf.gz
-population_all_chromosomes.vcf.gz.tbi
-```
-
-### Option 2: Per-Chromosome VCFs (Recommended)
-```
-species_chr1.vcf.gz
-species_chr1.vcf.gz.tbi
-species_chr2.vcf.gz
-species_chr2.vcf.gz.tbi
+resources/pop-level-VCF/chr1.vcf.gz
+resources/pop-level-VCF/chr2.vcf.gz
 ...
 ```
+
+Alternative alleles with a frequency above `generate_variants.derive.frequency_threshold` (default 0.9) are used to
+derive variants (see `workflow/scripts/variant_derivation/README.md`).

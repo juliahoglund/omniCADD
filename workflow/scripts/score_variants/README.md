@@ -1,19 +1,22 @@
-This is the collection of scripts that scores the genome of interest, 
-by first generating all possible substitutions across the genome,
-annotated them, combines all annotation and then scores based on the model from 
-the previous step. 
+# score_variants
 
-it makes use of the annotation scripts from step 5; *annotate variants*, as well as from step 6; *combine annotations*
+Scripts of **step 8**: they score every possible substitution of the genome with the trained model and convert the
+scores to PHRED scale. Rules: `workflow/rules/score_variants.smk`.
 
-This is the most computationally heavy step, and takes a vast amount of storage. It is recommended to not save any intermediate files, compress what can be compressed, and run it chromosome by chromosome. 
+| Script | Rule | What it does |
+|--------|------|--------------|
+| `create_variants.py` | `generate_all_variants` (checkpoint) | Iterates over the reference sequence and writes all possible substitutions, in blocks of `parallelization.whole_genome_positions_per_file` positions |
+| `model_predict.py` | `score_variants` | Loads prepared blocks, scales them with the saved `StandardScaler` and writes the model's predicted probability of the simulated class as the **RAW** score |
+| `assign_phred_scores.py` | `assign_phred_scores` | Takes the RAW scores sorted in descending order and assigns `PHRED = -10 * log10(rank / total)` (rank 1 = highest score) |
 
-Dependencies:
-- biopython
-- vep
-- scikit-learn
+The other rules of this step reuse the annotation scripts of the earlier steps: VEP (`vep_annotation/`), SnpEff
+(`snpeff_annotation/`), the constraint join and `prepare_annotated_data.py` (`combine_annotations/`).
 
-Dependencies are all exported in the conda environment `annotation.yml`. The pipeline can be run within this environment, or with `snakemake --use-conda`
+This is the most demanding step in disk space and run time. Per-block annotation files are deleted automatically, the
+RAW and PHRED tables are large, and the intermediates can be removed once `results/cadd_scores/` is complete (see
+`docs/output_data.rst`). The final files are `#Chrom Pos Ref Alt RAW PHRED`, sorted by position, bgzip-compressed and
+tabix-indexed.
 
+## Dependencies
 
-## TO-DO
-2025-03-06: clean-up untested
+`workflow/envs/score.yml` (scikit-learn, pandas, numpy, biopython); VEP runs in its container.

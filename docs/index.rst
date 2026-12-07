@@ -49,7 +49,7 @@ Quick Links
    :caption: Setup Guides
    
    SETUP
-   DARDEL_SETUP
+   HPC_SETUP
 
 .. toctree::
    :maxdepth: 2
@@ -114,9 +114,9 @@ Requirements
 Software Dependencies
 ~~~~~~~~~~~~~~~~~~~~~
 
-* **Snakemake** ≥ 8.0 (or ≥7.21 via conda)
+* **Snakemake** ≥ 8.0 (9.x with ``snakemake-executor-plugin-slurm`` for SLURM clusters)
 * **Conda/Mamba** for environment management
-* **Docker** or **Singularity/Apptainer** (optional, for containerized execution)
+* **Docker** or **Singularity/Apptainer** (the GERP, PHAST, VEP and mafTools steps run in containers unless you install those tools yourself)
 
 System Requirements
 ~~~~~~~~~~~~~~~~~~~
@@ -169,8 +169,8 @@ Main Output
 **PHRED-scaled CADD scores**: ``results/cadd_scores/chr*.tsv.gz``
 
 * Tab-separated, bgzip-compressed, tabix-indexed
-* Format: ``CHROM  POS  REF  ALT  CADD_SCORE``
-* Higher PHRED scores = More deleterious
+* Format: ``#Chrom  Pos  Ref  Alt  RAW  PHRED`` (header line starts with ``#``)
+* Higher PHRED scores = higher rank among all possible SNPs of the species (relative, not an absolute probability)
 
 Intermediate Outputs
 ~~~~~~~~~~~~~~~~~~~~
@@ -178,9 +178,10 @@ Intermediate Outputs
 * ``results/ancestral_seq/`` - Reconstructed ancestor sequences
 * ``results/derived_variants/`` - Real variants from population (benign training set)
 * ``results/simulated_variants/`` - Simulated variants (deleterious-enriched training set)
-* ``results/annotations/`` - VEP, PHAST, GERP annotations
-* ``results/models/`` - Trained logistic regression classifier
-* ``output/*.html`` - Summary reports
+* ``results/annotation/`` - VEP/SnpEff annotations, GERP and phast scores, per-chromosome constraint tables
+* ``results/dataset/`` - Annotated variant tables and the sparse model input
+* ``results/model/`` - Trained logistic regression classifier and cross-validation results
+* ``results/visualisation/stats_report.html`` - Summary report
 
 Future Development
 ------------------

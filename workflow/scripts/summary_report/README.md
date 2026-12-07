@@ -1,42 +1,30 @@
-# README
-This is the collection of R scripts that together creates a summary statistics report for the simulated variants and the extracted ancestor from the two previous steps. The final output is an html file with the report that can be opened in any browser. Among other things, it gives information about the number of mutations, the type of mutations, a phylogenetic tree of the chosen nodes and species (if data is available).
-This part is fully in R.
+# summary_report
 
-*!!!*
-*Note: depending on the amount of simulated variants in total, this step might need quite a lot of RAM to be able to create the R clump later used for visualisation*
+R and Python scripts of **step 4**: an HTML report on the extracted ancestor and the simulated and derived variants.
+Rules: `workflow/rules/summary_report.smk`. Output: `results/visualisation/stats_report.html`.
 
-R dependencies:
-- R
-- knitr
-- R markdown
-- snakemake
-- bedtools
-- (conda)
+| Script | Rule | What it does |
+|--------|------|--------------|
+| `generate_summary_info.R` | `create_summary` | Reads the simulated, filtered and derived VCFs, the ancestral sequences and the QC logs and saves the data used for the plots as `graphs.RData` (also writes the chromosome "ideogram" file) |
+| `fasta2bed.py` | `create_input` | Converts the genome-wide ancestor FASTA to BED and computes coverage of gene (CDS) regions (only if `stats_report.annotation` is `"True"`) |
+| `stats_report.R` | `create_datafiles` | R Markdown document rendered with `rmarkdown::render`; parameters are the tree, the ideogram, optional annotation/coverage files and the ingroup and outgroup names |
+| `assets/` | - | Fonts used by the report |
 
+`stats_report_pig_example.html` and `stats_report_boar_example.html` are example reports.
 
-The third part renders the output by knitting an Rmd file:
+The rule `summary_report_with_gene_prediction` (per-chromosome reports in `results/summary/`) is defined in `summary_report.smk` but is **not part of any target** and cannot run as written: it reads `results/annotation/combined/<type>/chr<N>_combined.tsv`, which no rule produces, and calls `generate_summary_info.R` with positional arguments, whereas the script takes options (`-s`, `-t`, `-d`, ...).
 
-3. `generate_graphs.Rmd`
-  Usage:
-```bash
-  Rscript -e 'library(rmarkdown)'; rmarkdown::render("generate_graphs.Rmd", \
-        params = list( \
-         tree = '<newick tree file>', \
-         ideogram = '<ideogram file (from step 1)>', \
-         annotation = '<CDS annotation file (if available)>', \
-         bedfile = '<ancestor bedfile (from step 2)>', \
-         coverage = '<ancestor CDS coverage file (if available)>', \
-         ingroup = '<scientific name of ref species>', \
-         outgroup = '<scientific name of outgroup>', \
-         path = '<path to r data clump>' \
-         ))
-```
+**Memory**: with many simulated variants, `generate_summary_info.R` can need a lot of RAM to create the R data file
+used for the visualisation.
 
-  To make sure the ingroup and outgroup can be extracted correctly all times, it has to be entered **in lowercase only** and **without an underscore**, like so:
-  "sus scrofa" or "s scrofa" depending on how they are formatted in the provided tree file.
+**Species names**: `stats_report.ingroup` and `outgroup` must be written in lowercase and without underscore, as
+they appear in the tree file, for example `sus scrofa`. If no ideogram or tree can be provided, the parameter defaults
+to `None` and the script does not use it.
 
-  If the species of choice does not have available data for an ideogram the params default is 'None' and the script will not try to use it downstream. The same goes for the phylogenetic tree, should the user not be able to provide one.
+The report shows, among others: the node used for reconstructing the ancestor, the distribution of simulated and
+derived variants over the genome, how much of the reference has an aligned ancestor, the number and types of
+simulated mutations, and a phylogenetic tree (if provided).
 
-**TO-DO**
-2025-03-05: clean-up untested
+## Dependencies
 
+`workflow/envs/r_stats.yml` (R 4.3, ggplot2, dplyr, rmarkdown, knitr).

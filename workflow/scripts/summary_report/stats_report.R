@@ -5,7 +5,7 @@ output:
     df_print: paged
 date: "`r Sys.Date()`"
 params:
-  tree: resources/tree_43_mammals.nwk
+  tree: resources/tree_44_mammals.nwk
   ideogram: results/visualisation/indexfile.txt
   annotation: results/visualisation/CDS.regions.bed
   bedfile: results/visualisation/Ancestor.bed

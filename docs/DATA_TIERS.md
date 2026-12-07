@@ -19,7 +19,7 @@ data_tier: "standard"  # or "limited", or "custom"
 **Preset configuration**:
 - **Gene annotation**: Uses existing GFF/GTF files
 - **Variant annotator**: VEP (Ensembl Variant Effect Predictor)
-- **Ancestral sequence**: Pre-existing MAF alignment (e.g., EPO 43 mammals)
+- **Ancestral sequence**: Pre-existing MAF alignment (e.g., EPO 44 mammals)
 - **Preprocessing**: Genome already formatted, minimal processing needed
 - **Conservation**: GERP, phastCons, phyloP from existing alignment
 
