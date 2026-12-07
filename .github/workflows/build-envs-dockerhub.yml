@@ -1,0 +1,82 @@
+name: Build and Push omniCADD env images (Docker Hub)
+
+# One image per frozen conda env (workflow/docker/envs/Dockerfile, package lists in workflow/docker/locks/).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Docker tag to publish (default: contents of workflow/docker/envs/TAG)"
+        required: false
+        default: ""
+      env_name:
+        description: "Build only this env (empty = all)"
+        required: false
+        default: ""
+  push:
+    paths:
+      - "workflow/docker/envs/**"
+      - "workflow/docker/locks/**"
+      - ".github/workflows/build-envs-dockerhub.yml"
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env_name: [alignment, ancestor, annotation, common, model, r_stats, score, simulation]
+    steps:
+      - name: Checkout
+        if: ${{ github.event.inputs.env_name == '' || github.event.inputs.env_name == matrix.env_name }}
+        uses: actions/checkout@v4
+
+      - name: Determine tag and image name
+        if: ${{ github.event.inputs.env_name == '' || github.event.inputs.env_name == matrix.env_name }}
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="$(tr -d '[:space:]' < workflow/docker/envs/TAG)"; fi
+          NAME="omnicadd-$(echo '${{ matrix.env_name }}' | tr '_' '-')"
+          echo "TAG_NAME=$TAG" >> "$GITHUB_ENV"
+          echo "IMAGE_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        if: ${{ github.event.inputs.env_name == '' || github.event.inputs.env_name == matrix.env_name }}
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        if: ${{ github.event.inputs.env_name == '' || github.event.inputs.env_name == matrix.env_name }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Docker meta
+        if: ${{ github.event.inputs.env_name == '' || github.event.inputs.env_name == matrix.env_name }}
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=${{ env.TAG_NAME }}
+            type=raw,value=latest
+            type=sha,format=short
+          labels: |
+            org.opencontainers.image.title=${{ env.IMAGE_NAME }}
+            org.opencontainers.image.source=${{ github.repositoryUrl }}
+
+      - name: Build and push
+        if: ${{ github.event.inputs.env_name == '' || github.event.inputs.env_name == matrix.env_name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ./workflow/docker
+          file: ./workflow/docker/envs/Dockerfile
+          build-args: |
+            ENV_NAME=${{ matrix.env_name }}
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.env_name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.env_name }}
