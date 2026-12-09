@@ -60,6 +60,8 @@ rule fold_data:
     priority: 20
     conda:
         get_conda_env("model")
+    container:
+        get_env_container("model")
     threads: get_resource("fold_data", "threads")
     resources:
         mem_mb=lambda wildcards, attempt: min(
@@ -120,6 +122,8 @@ rule train_model:
     priority: 20
     conda:
         get_conda_env("model")
+    container:
+        get_env_container("model")
     threads: get_resource("train_model", "threads")
     resources:
         mem_mb=lambda wildcards, attempt: min(
@@ -158,6 +162,8 @@ rule final_model:
     priority: 20
     conda:
         get_conda_env("model")
+    container:
+        get_env_container("model")
     threads: get_resource("final_model", "threads")
     resources:
         mem_mb=lambda wildcards, attempt: min(
@@ -202,6 +208,8 @@ rule evaluate_models:
         "logs/benchmarks/evaluate_models_{cols}.tsv"
     conda:
         get_conda_env("model")
+    container:
+        get_env_container("model")
     threads: get_resource("evaluate_models", "threads")
     resources:
         mem_mb=get_resource("evaluate_models", "mem_mb"),

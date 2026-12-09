@@ -11,6 +11,8 @@ rule decompress_genome_fasta:
         prefix="[^/]+",  # Match anything except path separator
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: 1
     resources:
         mem_mb=4096,
@@ -45,6 +47,8 @@ rule split_fasta_by_chromosome:
         "results/logs/split_fasta_by_chromosome/{prefix}.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("split_fasta_by_chromosome", "threads")
     resources:
         mem_mb=get_resource("split_fasta_by_chromosome", "mem_mb"),
@@ -84,6 +88,8 @@ rule index_fasta:
         "results/logs/index_fasta.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("index_fasta", "threads")
     resources:
         mem_mb=get_resource("index_fasta", "mem_mb"),
@@ -104,6 +110,8 @@ rule linearize_fasta:
         "results/logs/linearize_fasta.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("linearize_fasta", "threads")
     resources:
         mem_mb=get_resource("linearize_fasta", "mem_mb"),
@@ -126,6 +134,8 @@ rule chunk_maf:
         "results/logs/chunk_maf/chr{chr}.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("chunk_maf", "threads")
     resources:
         mem_mb=get_resource("chunk_maf", "mem_mb"),
@@ -151,6 +161,8 @@ rule convert_alignment:
         "results/logs/convert_alignment/chr{chr}/{part}.log",
     conda:
         get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("convert_alignment", "threads")
     resources:
         mem_mb=get_resource("convert_alignment", "mem_mb"),
@@ -173,6 +185,8 @@ rule format_alignment:
         "results/logs/format_alignment/chr{chr}/chr{chr}-{part}.log",
     conda:
         get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("format_alignment", "threads")
     resources:
         mem_mb=get_resource("format_alignment", "mem_mb"),

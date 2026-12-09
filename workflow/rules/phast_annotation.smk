@@ -43,6 +43,8 @@ rule decompress_split_maf:
         "results/logs/decompress_split_maf/chr{chr}/chr{chr}-{part}.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("decompress_split_maf", "threads")
     resources:
         mem_mb=get_resource("decompress_split_maf", "mem_mb"),
@@ -118,6 +120,8 @@ rule wig2bed:
         tool="(phastCons|phyloP)",
     conda:
         get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("wig2bed", "threads")
     resources:
         mem_mb=get_resource("wig2bed", "mem_mb"),

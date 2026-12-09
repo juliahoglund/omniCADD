@@ -45,6 +45,8 @@ have the full phylogenetic context.
         "results/logs/split_alignment/chr{chr}.log",
     conda:
         get_conda_env("alignment")
+    container:
+        get_env_container("alignment")
     threads: get_resource("split_alignment", "threads")
     resources:
         mem_mb=get_resource("split_alignment", "mem_mb"),
@@ -74,6 +76,8 @@ rule prune_columns:
         "results/logs/prune_columns/chr{chr}/chr{chr}-{part}.log",
     conda:
         get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("prune_columns", "threads")
     resources:
         # Scaled by attempt; retries get 2x/3x time and memory.
@@ -124,6 +128,8 @@ constraint BED for merging with variant annotations.
         "results/logs/combine_constraint/chr{chr}.log",
     conda:
         get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("combine_constraint", "threads")
     resources:
         # SLURM-detected OOM kill now gets more memory
@@ -158,6 +164,8 @@ if should_include_vep():
             "results/logs/add_constraint_to_vep/{type}/chr{chr}.log",
         conda:
             get_conda_env("annotation")
+        container:
+            get_env_container("annotation")
         threads: get_resource("add_constraint_to_vep", "threads")
         resources:
             mem_mb=lambda wildcards, attempt: get_resource("add_constraint_to_vep", "mem_mb") * attempt,
@@ -181,6 +189,8 @@ if should_include_snpeff():
             "results/logs/add_constraint_to_snpeff/{type}/chr{chr}.log",
         conda:
             get_conda_env("annotation")
+        container:
+            get_env_container("annotation")
         threads: get_resource("add_constraint_to_snpeff", "threads")
         resources:
             mem_mb=lambda wildcards, attempt: get_resource("add_constraint_to_snpeff", "mem_mb") * attempt,

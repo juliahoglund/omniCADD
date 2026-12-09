@@ -48,7 +48,9 @@ SNPEff requires specific file structure:
     log:
         "results/logs/snpeff_prepare_genome.log",
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("snpeff_prepare_genome", "threads")
     resources:
         mem_mb=get_resource("snpeff_prepare_genome", "mem_mb"),
@@ -134,7 +136,9 @@ Provides per-chr FASTAs with consistent naming for downstream processing.
     log:
         "results/logs/snpeff_extract_normalized_chr/{chr}.log",
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("snpeff_extract_normalized_chr", "threads")
     resources:
         mem_mb=get_resource("snpeff_extract_normalized_chr", "mem_mb"),
@@ -205,7 +209,9 @@ genome and annotation using gffread. SNPEff uses these for build checks.
     log:
         "results/logs/snpeff_generate_sequences.log",
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("snpeff_generate_sequences", "threads")
     resources:
         mem_mb=get_resource("snpeff_generate_sequences", "mem_mb"),
@@ -249,7 +255,9 @@ Fails fast with clear messages if issues are found.
     log:
         "results/logs/snpeff_validate_prep.log",
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("snpeff_validate_prep", "threads")
     resources:
         mem_mb=get_resource("snpeff_validate_prep", "mem_mb"),
@@ -311,7 +319,9 @@ Adds line: genome_name.genome : Species Description
     log:
         "results/logs/snpeff_create_config.log",
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("snpeff_create_config", "threads")
     resources:
         mem_mb=get_resource("snpeff_create_config", "mem_mb"),
@@ -528,7 +538,9 @@ Uses normalized genome from SNPEff to match VCF chromosome names.
     log:
         "results/logs/process_snpeff_derived/chr{chr}.log",
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("process_snpeff_derived", "threads")
     resources:
         mem_mb=get_resource("process_snpeff_derived", "mem_mb"),
@@ -564,7 +576,9 @@ Uses normalized genome from SNPEff to match VCF chromosome names.
     log:
         "results/logs/process_snpeff_simulated/chr{chr}.log",
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("process_snpeff_simulated", "threads")
     resources:
         mem_mb=get_resource("process_snpeff_simulated", "mem_mb"),
@@ -599,7 +613,9 @@ Combines complementary information from both annotators.
     log:
         "results/logs/merge_vep_snpeff/{folder}/chr{chr}.log",
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("merge_vep_snpeff", "threads")
     resources:
         mem_mb=get_resource("merge_vep_snpeff", "mem_mb"),
@@ -687,7 +703,9 @@ Process whole genome SNPEff output.
         "results/logs/process_genome_snpeff/chr{chr}/{part}.log",
     priority: 1
     conda:
-        "../envs/score.yml"
+        get_conda_env("score")
+    container:
+        get_env_container("score")
     threads: get_resource("process_genome_snpeff", "threads")
     resources:
         mem_mb=get_resource("process_genome_snpeff", "mem_mb"),

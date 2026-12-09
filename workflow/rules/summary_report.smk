@@ -34,6 +34,8 @@ rule create_summary:
         "results/logs/create_summary.log",
     conda:
         get_conda_env("r_stats")
+    container:
+        get_env_container("r_stats")
     threads: get_resource("create_summary", "threads")
     resources:
         mem_mb=get_resource("create_summary", "mem_mb"),
@@ -81,6 +83,8 @@ if config["stats_report"]["annotation"] == "True":
             "results/logs/create_input.log",
         conda:
             get_conda_env("common")
+        container:
+            get_env_container("common")
         threads: get_resource("create_input", "threads")
         resources:
             mem_mb=get_resource("create_input", "mem_mb"),
@@ -111,6 +115,8 @@ rule create_datafiles:
         "results/logs/create_datafiles.log",
     conda:
         get_conda_env("r_stats")
+    container:
+        get_env_container("r_stats")
     threads: get_resource("create_datafiles", "threads")
     resources:
         mem_mb=get_resource("create_datafiles", "mem_mb"),
@@ -144,6 +150,8 @@ rule raw_singleton_stats:
         "results/logs/raw_singleton_stats.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("raw_singleton_stats", "threads")
     resources:
         mem_mb=get_resource("raw_singleton_stats", "mem_mb"),
@@ -171,6 +179,8 @@ rule summary_report_with_gene_prediction:
         "results/logs/summary_report_with_gene_prediction/chr{chr}.log",
     conda:
         get_conda_env("report")
+    container:
+        get_env_container("report")
     threads: get_resource("summary_report_with_gene_prediction", "threads")
     resources:
         mem_mb=get_resource("summary_report_with_gene_prediction", "mem_mb"),

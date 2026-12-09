@@ -70,6 +70,8 @@ rule process_vep:
         "results/logs/process_vep/{type}/chr{chr}.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("process_vep", "threads")
     resources:
         mem_mb=get_resource("process_vep", "mem_mb"),

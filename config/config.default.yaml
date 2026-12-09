@@ -6,6 +6,14 @@ containers:
   gerp: "docker://juliahoglund/gerp:2.1"
   phast: "docker://juliahoglund/phast:1.9.7"
   vep: "docker://ensemblorg/ensembl-vep:release_111.0"
+
+# Container images for the frozen conda envs (workflow/docker/envs, built from workflow/docker/locks).
+# An env listed here runs its rules in the image (needs --use-singularity) instead of building workflow/envs/<env>.yml;
+# an env that is not listed keeps using conda, so envs can be switched over one at a time.
+env_containers: {}
+#  score: "docker://juliahoglund/omnicadd-score:2026.12"
+#  annotation: "docker://juliahoglund/omnicadd-annotation:2026.12"
+#  common: "docker://juliahoglund/omnicadd-common:2026.12"
 #####################################
 ### ENHANCED omniCADD CONFIGURATION ###
 #####################################
