@@ -89,3 +89,19 @@ On HPC systems Apptainer/Singularity converts Docker images automatically; set t
 - Automated tests for the containers
 - A container for the R summary report that the rules actually use
 - SIFT4G container once SIFT scoring is implemented
+
+
+## Env images (`envs/`)
+
+One image per frozen conda env (`alignment`, `ancestor`, `annotation`, `common`, `model`, `r_stats`, `score`,
+`simulation`), built by `envs/Dockerfile` from the exact package lists in `locks/` and pushed by
+`.github/workflows/build-envs-dockerhub.yml` as `omnicadd-<env>`. Enable them in the run config:
+
+```yaml
+env_containers:
+  score: "docker://juliahoglund/omnicadd-score:2026.12"
+```
+
+An env listed there runs its rules in the image (`get_env_container()` in `rules/common.smk`) and `get_conda_env()`
+returns `None` for it; an env that is not listed keeps using its conda env. `envs/verify_env.sh` checks an image
+against its lock files, and `envs/test_*.sh` compare a rule's output in the container and in the conda env.
