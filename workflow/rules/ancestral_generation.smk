@@ -34,6 +34,8 @@ rule clean_ambiguous:
         part="[a-zA-Z0-9._-]+",
     conda:
         get_conda_env("alignment")
+    container:
+        get_env_container("alignment")
     threads: get_resource("clean_ambiguous", "threads")
     resources:
         mem_mb=get_resource("clean_ambiguous", "mem_mb"),
@@ -64,6 +66,8 @@ rule mark_ancestor:
         part="[a-zA-Z0-9._-]+",
     conda:
         get_conda_env("ancestor")
+    container:
+        get_env_container("ancestor")
     params:
         sp1_ab=config["mark_ancestor"]["sp1_tree_ab"],
         sp2_ab=config["mark_ancestor"]["sp2_tree_ab"],
@@ -155,6 +159,8 @@ rule sort_by_chr:
         "results/logs/sort_by_chr/all_chr.log",
     conda:
         get_conda_env("alignment")
+    container:
+        get_env_container("alignment")
     threads: get_resource("sort_by_chr", "threads")
     resources:
         mem_mb=lambda wildcards, attempt: get_resource("sort_by_chr", "mem_mb") * attempt,
@@ -236,6 +242,8 @@ rule prepare_reference_genome:
         "results/logs/prepare_reference_genome/prepare.log",
     conda:
         get_conda_env("ancestor")
+    container:
+        get_env_container("ancestor")
     threads: 1
     resources:
         mem_mb=4096,
@@ -280,6 +288,8 @@ rule gen_ancestor_seq:
         "results/logs/gen_ancestor_seq/chr{chr}.log",
     conda:
         get_conda_env("ancestor")
+    container:
+        get_env_container("ancestor")
     threads: get_resource("gen_ancestor_seq", "threads")
     resources:
         mem_mb=get_resource("gen_ancestor_seq", "mem_mb"),

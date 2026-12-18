@@ -32,7 +32,9 @@ rule fit_phylo_model:
     log:
         "results/logs/fit_phylo_model/chr{chr}.log",
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("fit_phylo_model", "threads")
     resources:
         mem_mb=get_resource("fit_phylo_model", "mem_mb"),
@@ -57,7 +59,9 @@ rule reconstruct_ancestor:
     log:
         "results/logs/reconstruct_ancestor/chr{chr}.log",
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("reconstruct_ancestor", "threads")
     resources:
         mem_mb=get_resource("reconstruct_ancestor", "mem_mb"),

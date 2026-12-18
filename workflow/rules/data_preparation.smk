@@ -16,6 +16,8 @@ rule derive_impute_means:
         "results/logs/derive_impute_means.log",
     conda:
         get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("derive_impute_means", "threads")
     resources:
         mem_mb=lambda wildcards, attempt: get_resource("derive_impute_means", "mem_mb") * attempt,
@@ -60,6 +62,8 @@ rule column_analysis:
         "results/logs/column_analysis.log",
     conda:
         get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("column_analysis", "threads")
     resources:
         mem_mb=get_resource("column_analysis", "mem_mb"),
@@ -93,6 +97,8 @@ rule prepare_data:
     priority: 10
     conda:
         get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("prepare_data", "threads")
     resources:
         mem_mb=lambda wildcards, attempt: get_resource("prepare_data", "mem_mb") * attempt,

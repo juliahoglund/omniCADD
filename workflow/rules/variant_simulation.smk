@@ -29,6 +29,8 @@ rule create_parameters:
         "results/logs/create_parameters/chr{chr}.log",
     conda:
         get_conda_env("simulation")
+    container:
+        get_env_container("simulation")
     threads: get_resource("create_parameters", "threads")
     resources:
         mem_mb=get_resource("create_parameters", "mem_mb"),
@@ -60,6 +62,8 @@ rule process_parameters:
         "results/logs/process_parameters.log",
     conda:
         get_conda_env("simulation")
+    container:
+        get_env_container("simulation")
     threads: get_resource("process_parameters", "threads")
     resources:
         mem_mb=get_resource("process_parameters", "mem_mb"),
@@ -94,6 +98,8 @@ rule simulate_snps:
         "results/logs/simulate_snps/chr{chr}.log",
     conda:
         get_conda_env("simulation")
+    container:
+        get_env_container("simulation")
     threads: get_resource("simulate_snps", "threads")
     resources:
         mem_mb=get_resource("simulate_snps", "mem_mb"),
@@ -124,6 +130,8 @@ rule simulate_indels:
         "results/logs/simulate_indels/chr{chr}.log",
     conda:
         get_conda_env("simulation")
+    container:
+        get_env_container("simulation")
     threads: get_resource("simulate_indels", "threads")
     resources:
         mem_mb=get_resource("simulate_indels", "mem_mb"),
@@ -149,6 +157,8 @@ rule filter_variants:
         "results/logs/filter_variants/{sim_type}/chr{chr}.log",
     conda:
         get_conda_env("simulation")
+    container:
+        get_env_container("simulation")
     threads: get_resource("filter_variants", "threads")
     resources:
         mem_mb=get_resource("filter_variants", "mem_mb"),
@@ -182,6 +192,8 @@ rule chrom_to_all:
         "results/logs/chrom_to_all/{sim_type}/all_chr.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("chrom_to_all", "threads")
     resources:
         mem_mb=get_resource("chrom_to_all", "mem_mb"),
@@ -226,6 +238,8 @@ rule check_substitutions_rates:
         "results/logs/check_substitutions_rates.log",
     conda:
         get_conda_env("simulation")
+    container:
+        get_env_container("simulation")
     threads: get_resource("check_substitutions_rates", "threads")
     resources:
         mem_mb=get_resource("check_substitutions_rates", "mem_mb"),
@@ -263,6 +277,8 @@ rule trim_vcf:
         "results/logs/trim_vcf.log",
     conda:
         get_conda_env("simulation")
+    container:
+        get_env_container("simulation")
     threads: get_resource("trim_vcf", "threads")
     resources:
         mem_mb=get_resource("trim_vcf", "mem_mb"),
@@ -294,6 +310,8 @@ rule split_by_chrom:
         "results/logs/split_by_chrom/{sim_type}/chr{chr}.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("split_by_chrom", "threads")
     resources:
         mem_mb=get_resource("split_by_chrom", "mem_mb"),

@@ -15,10 +15,21 @@ import glob
 
 
 # Global conda environment resolver
+def get_env_container(env_name):
+    """Return the container image configured for a frozen env (config: env_containers.<env>), or None.
+
+    The images are built from workflow/docker/envs/Dockerfile. When an image is configured, rules of that env run
+    in it and get_conda_env() returns None for them, so exactly one of conda/container is used per rule.
+    """
+    return (config.get("env_containers") or {}).get(env_name) or None
+
+
 def get_conda_env(env_name):
-    """Return path to conda environment file"""
+    """Return path to conda environment file, or None when the env is provided by a container image"""
     import os
 
+    if get_env_container(env_name):
+        return None
     return os.path.join(workflow.basedir, "workflow", "envs", f"{env_name}.yml")
 
 
@@ -292,6 +303,8 @@ rule unzip_maf:
         folder="(?!results/alignment/splitted).*",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("unzip_maf", "threads")
     resources:
         mem_mb=get_resource("unzip_maf", "mem_mb"),
@@ -316,6 +329,8 @@ rule count_variants:
         "results/logs/count_variants/{folder}/{file}.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("count_variants", "threads")
     resources:
         mem_mb=get_resource("count_variants", "mem_mb"),
@@ -341,6 +356,8 @@ rule add_counts:
         "results/logs/add_counts/{folder}/total.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("add_counts", "threads")
     resources:
         mem_mb=get_resource("add_counts", "mem_mb"),
@@ -366,6 +383,8 @@ rule bgzip_tabix:
         "results/logs/bgzip_tabix/{folder}/{file}.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("bgzip_tabix", "threads")
     resources:
         mem_mb=get_resource("bgzip_tabix", "mem_mb"),
@@ -390,6 +409,8 @@ rule tabix:
         "results/logs/tabix/{folder}/{file}.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("tabix", "threads")
     resources:
         mem_mb=get_resource("tabix", "mem_mb"),
@@ -443,6 +464,8 @@ rule create_base_directories:
         "results/logs/create_base_directories.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("create_base_directories", "threads")
     resources:
         mem_mb=get_resource("create_base_directories", "mem_mb"),
@@ -476,6 +499,8 @@ checkpoint cleanup_temp_files:
         "results/logs/cleanup_temp_files.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("cleanup_temp_files", "threads")
     resources:
         mem_mb=get_resource("cleanup_temp_files", "mem_mb"),

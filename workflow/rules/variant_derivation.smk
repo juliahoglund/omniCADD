@@ -23,6 +23,8 @@ rule freq_files:
         "results/logs/freq_files/chr{chr}.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("freq_files", "threads")
     resources:
         mem_mb=get_resource("freq_files", "mem_mb"),
@@ -85,6 +87,8 @@ rule gen_derived:
         "results/logs/gen_derived/chr{chr}.log",
     conda:
         get_conda_env("simulation")
+    container:
+        get_env_container("simulation")
     threads: get_resource("gen_derived", "threads")
     resources:
         mem_mb=get_resource("gen_derived", "mem_mb"),
@@ -124,6 +128,8 @@ rule snp_filter:
         "results/logs/snp_filter/chr{chr}.log",
     conda:
         get_conda_env("simulation")
+    container:
+        get_env_container("simulation")
     threads: get_resource("snp_filter", "threads")
     resources:
         mem_mb=get_resource("snp_filter", "mem_mb"),
@@ -146,6 +152,8 @@ rule merge_by_chr:
         "results/logs/merge_by_chr.log",
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("merge_by_chr", "threads")
     resources:
         mem_mb=get_resource("merge_by_chr", "mem_mb"),

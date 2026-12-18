@@ -44,6 +44,8 @@ rule gerp2coords:
         "results/logs/gerp2coords/chr{chr}_{part}.log",
     conda:
         get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("gerp2coords", "threads")
     resources:
         mem_mb=get_resource("gerp2coords", "mem_mb"),

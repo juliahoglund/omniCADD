@@ -103,7 +103,9 @@ Merge Augustus predictions from all chromosomes into single file.
     log:
         "results/logs/augustus_merge_chromosomes.log",
     conda:
-        "../envs/common.yml"
+        get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("augustus_merge_chromosomes", "threads")
     resources:
         mem_mb=get_resource("augustus_merge_chromosomes", "mem_mb"),
@@ -141,7 +143,9 @@ Validate Augustus predictions and check for common issues.
     log:
         "results/logs/augustus_validate.log",
     conda:
-        "../envs/gene_prediction.yml"
+        get_conda_env("gene_prediction")
+    container:
+        get_env_container("gene_prediction")
     threads: get_resource("augustus_validate", "threads")
     resources:
         mem_mb=get_resource("augustus_validate", "mem_mb"),
@@ -194,7 +198,9 @@ Uses gffread for conversion.
     log:
         "results/logs/convert_gff_to_gtf.log",
     conda:
-        "../envs/gene_prediction.yml"
+        get_conda_env("gene_prediction")
+    container:
+        get_env_container("gene_prediction")
     threads: get_resource("convert_gff_to_gtf", "threads")
     resources:
         mem_mb=get_resource("convert_gff_to_gtf", "mem_mb"),
@@ -240,7 +246,9 @@ containing the configured karyotype chromosomes. Used by SNPEff prep.
     log:
         "results/logs/merge_reference_genome.log",
     conda:
-        "../envs/common.yml"
+        get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("merge_reference_genome", "threads")
     resources:
         mem_mb=get_resource("merge_reference_genome", "mem_mb"),
@@ -266,7 +274,9 @@ Keeps the plain .fa for rules that read headers directly.
     log:
         "results/logs/compress_merged_reference_genome.log",
     conda:
-        "../envs/common.yml"
+        get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("compress_merged_reference_genome", "threads")
     resources:
         mem_mb=get_resource("compress_merged_reference_genome", "mem_mb"),
@@ -291,7 +301,9 @@ Only runs if a downstream rule requires the index.
     log:
         "results/logs/index_merged_reference_genome.log",
     conda:
-        "../envs/common.yml"
+        get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("index_merged_reference_genome", "threads")
     resources:
         mem_mb=get_resource("index_merged_reference_genome", "mem_mb"),
@@ -317,7 +329,9 @@ Ensures chromosome names match between genome and annotation.
     log:
         "results/logs/prepare_annotation_for_snpeff.log",
     conda:
-        "../envs/gene_prediction.yml"
+        get_conda_env("gene_prediction")
+    container:
+        get_env_container("gene_prediction")
     threads: get_resource("prepare_annotation_for_snpeff", "threads")
     resources:
         mem_mb=get_resource("prepare_annotation_for_snpeff", "mem_mb"),
@@ -373,7 +387,9 @@ Requires training set of genes with known structure.
     log:
         "results/logs/augustus_train_species/{}.log".format(config["species_name"]),
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("augustus_train_species", "threads")
     resources:
         mem_mb=get_resource("augustus_train_species", "mem_mb"),
@@ -412,7 +428,9 @@ Assess quality of gene predictions by comparing metrics.
     log:
         "results/logs/assess_gene_prediction_quality.log",
     conda:
-        "../envs/annotation.yml"
+        get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("assess_gene_prediction_quality", "threads")
     resources:
         mem_mb=get_resource("assess_gene_prediction_quality", "mem_mb"),

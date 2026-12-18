@@ -46,7 +46,9 @@ rule index_reference:
     log:
         "results/logs/index_reference.log",
     conda:
-        "../envs/alignment.yml"
+        get_conda_env("alignment")
+    container:
+        get_env_container("alignment")
     threads: get_resource("index_reference", "threads")
     resources:
         mem_mb=get_resource("index_reference", "mem_mb"),
@@ -71,7 +73,9 @@ rule align_species:
     log:
         "results/logs/align_species/{species}.log",
     conda:
-        "../envs/alignment.yml"
+        get_conda_env("alignment")
+    container:
+        get_env_container("alignment")
     threads: get_resource("align_species", "threads")
     resources:
         mem_mb=lambda wildcards, attempt: get_resource("align_species", "mem_mb") * attempt,
@@ -99,7 +103,9 @@ rule filter_alignments:
     log:
         "results/logs/filter_alignments/{species}.log",
     conda:
-        "../envs/alignment.yml"
+        get_conda_env("alignment")
+    container:
+        get_env_container("alignment")
     threads: get_resource("filter_alignments", "threads")
     resources:
         mem_mb=get_resource("filter_alignments", "mem_mb"),
@@ -125,7 +131,9 @@ rule sort_bam:
     log:
         "results/logs/sort_bam/{species}.log",
     conda:
-        "../envs/alignment.yml"
+        get_conda_env("alignment")
+    container:
+        get_env_container("alignment")
     threads: get_resource("sort_bam", "threads")
     resources:
         mem_mb=get_resource("sort_bam", "mem_mb"),
@@ -150,7 +158,9 @@ rule generate_consensus:
     log:
         "results/logs/generate_consensus/{species}.log",
     conda:
-        "../envs/alignment.yml"
+        get_conda_env("alignment")
+    container:
+        get_env_container("alignment")
     threads: get_resource("generate_consensus", "threads")
     resources:
         mem_mb=get_resource("generate_consensus", "mem_mb"),
@@ -182,6 +192,8 @@ rule split_by_chromosome:
         "results/logs/split_by_chromosome/{species}.log",
     conda:
         "../envs/alignment.yml"
+    container:
+        get_env_container("alignment")
     threads: get_resource("split_by_chromosome", "threads")
     resources:
         mem_mb=get_resource("split_by_chromosome", "mem_mb"),
@@ -208,7 +220,9 @@ rule create_multiway_alignment:
     log:
         "results/logs/create_multiway/chr{chr}.log",
     conda:
-        "../envs/common.yml"
+        get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("create_multiway_alignment", "threads")
     resources:
         mem_mb=get_resource("create_multiway_alignment", "mem_mb"),
@@ -243,7 +257,9 @@ rule format_for_gerp:
     log:
         "results/logs/format_for_gerp/chr{chr}.log",
     conda:
-        "../envs/common.yml"
+        get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("format_for_gerp", "threads")
     resources:
         mem_mb=get_resource("format_for_gerp", "mem_mb"),

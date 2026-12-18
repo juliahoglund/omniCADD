@@ -41,6 +41,8 @@ checkpoint generate_all_variants:
         "logs/benchmarks/generate_all_variants_chr{chr}.tsv"
     conda:
         get_conda_env("score")
+    container:
+        get_env_container("score")
     threads: get_resource("generate_all_variants", "threads")
     resources:
         mem_mb=get_resource("generate_all_variants", "mem_mb"),
@@ -132,6 +134,8 @@ rule process_genome_vep:
     priority: 1
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("process_genome_vep", "threads")
     resources:
         mem_mb=get_resource("process_genome_vep", "mem_mb"),
@@ -161,6 +165,8 @@ rule intersect_genomewide:
         "logs/benchmarks/intersect_bed_chr{chr}_{part}.tsv"
     conda:
         get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("intersect_genomewide", "threads")
     resources:
         mem_mb=get_resource("intersect_genomewide", "mem_mb"),
@@ -196,6 +202,8 @@ rule prepare_whole_genome:
         "logs/benchmarks/prepare_whole_genome_chr{chr}_{part}.tsv"
     conda:
         get_conda_env("annotation")
+    container:
+        get_env_container("annotation")
     threads: get_resource("prepare_whole_genome", "threads")
     resources:
         mem_mb=get_resource("prepare_whole_genome", "mem_mb"),
@@ -242,6 +250,8 @@ rule score_variants:
     priority: 1
     conda:
         get_conda_env("score")
+    container:
+        get_env_container("score")
     threads: get_resource("score_variants", "threads")
     resources:
         mem_mb=get_resource("score_variants", "mem_mb"),
@@ -280,6 +290,8 @@ rule sort_raw_scores:
     priority: 1
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("sort_raw_scores", "threads")
     resources:
         mem_mb=lambda wildcards, attempt: min(128000, get_resource("sort_raw_scores", "mem_mb") * attempt),
@@ -314,6 +326,8 @@ rule count_positions:
     priority: 1
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("count_positions", "threads")
     resources:
         mem_mb=get_resource("count_positions", "mem_mb"),
@@ -362,6 +376,8 @@ rule assign_phred_scores:
     priority: 1
     conda:
         get_conda_env("score")
+    container:
+        get_env_container("score")
     threads: get_resource("assign_phred_scores", "threads")
     resources:
         mem_mb=lambda wildcards, attempt: get_resource("assign_phred_scores", "mem_mb") * attempt,
@@ -404,6 +420,8 @@ rule merge_all_raw_scores:
     priority: 1
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("merge_all_raw_scores", "threads")
     resources:
         mem_mb=lambda wildcards, attempt: get_resource("merge_all_raw_scores", "mem_mb") * attempt,
@@ -436,6 +454,8 @@ rule format_cadd_scores:
     priority: 1
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("format_cadd_scores", "threads")
     resources:
         mem_mb=get_resource("format_cadd_scores", "mem_mb"),
@@ -463,6 +483,8 @@ rule index_cadd_scores:
     priority: 1
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("index_cadd_scores", "threads")
     resources:
         mem_mb=get_resource("index_cadd_scores", "mem_mb"),
@@ -487,6 +509,8 @@ rule summarize_cadd_scores:
     priority: 1
     conda:
         get_conda_env("common")
+    container:
+        get_env_container("common")
     threads: get_resource("summarize_cadd_scores", "threads")
     resources:
         mem_mb=get_resource("summarize_cadd_scores", "mem_mb"),
