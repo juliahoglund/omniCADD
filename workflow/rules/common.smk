@@ -24,7 +24,7 @@ def get_conda_env(env_name):
 
 def get_alignment_config():
     """Get the correct alignment configuration based on the configured name (mark_ancestor: ancestral_alignment)."""
-    # Try to get the name from config, falling back to any available or 43_mammals.epo
+    # Try to get the name from config, falling back to any available or 44_mammals.epo
     alignment_name = config.get("mark_ancestor", {}).get("ancestral_alignment")
 
     if not alignment_name:
@@ -32,7 +32,7 @@ def get_alignment_config():
         if alignments:
             alignment_name = next(iter(alignments))
         else:
-            alignment_name = "43_mammals.epo"
+            alignment_name = "44_mammals.epo"
 
     return config["ancestral_sequence"]["alignment"]["alignments"][alignment_name]
 

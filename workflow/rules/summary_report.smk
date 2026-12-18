@@ -170,7 +170,7 @@ rule summary_report_with_gene_prediction:
     log:
         "results/logs/summary_report_with_gene_prediction/chr{chr}.log",
     conda:
-        get_conda_env("report")
+        get_conda_env("r_stats")
     threads: get_resource("summary_report_with_gene_prediction", "threads")
     resources:
         mem_mb=get_resource("summary_report_with_gene_prediction", "mem_mb"),

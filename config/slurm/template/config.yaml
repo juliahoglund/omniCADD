@@ -231,7 +231,8 @@ groups:
   process_genome_snpeff: "genome_prep_shard_group"
   intersect_genomewide: "genome_prep_shard_group"
   prepare_whole_genome: "genome_prep_shard_group"
-  count_positions: "genome_post_index_group"
+  # count_positions is NOT grouped: assign_phred_scores (ungrouped) sits between it and
+  # format_cadd_scores, so putting both in one group is a dependency loop.
   format_cadd_scores: "genome_post_index_group"
   index_cadd_scores: "genome_post_index_group"
 
@@ -249,7 +250,7 @@ group-components:
   sim_exec_group: 5
   sim_split_group: 10
   summary_per_chr_group: 10
-  snpeff_prep_group: 10  # 3 rules x ~4h = ~12h/item -> 120h at 10 (was 15 -> 180h, over the cap)
+  snpeff_prep_group: 10  # 2 rules (format_cadd_scores, index_cadd_scores) x ~4h = ~8h/item -> 80h at 10 (was 15 -> 180h, over the cap)
   genome_prep_shard_group: 1  # 6 rules x 16h = 96h/item -> can't bundle more than 1 item
-  genome_post_index_group: 10  # 3 rules x ~4h = ~12h/item -> 120h at 10 (was 15 -> 180h, over the cap)
+  genome_post_index_group: 10  # 2 rules (format_cadd_scores, index_cadd_scores) x ~4h = ~8h/item -> 80h at 10 (was 15 -> 180h, over the cap)
 

@@ -11,7 +11,7 @@ Date: 2026-02-27
 import os
 
 # Config
-PHAST_TREE = config.get("ancestral_reconstruction", {}).get("tree", "resources/tree_43_mammals.nwk")
+PHAST_TREE = config.get("ancestral_reconstruction", {}).get("tree", "resources/tree_44_mammals.nwk")
 NODE = config.get("ancestral_reconstruction", {}).get("node", "root")  # Node name or 'root'
 ALIGN_DIR = config.get("ancestral_reconstruction", {}).get("align_dir", "results/alignment_generation/gerp_ready")
 OUTPUT_DIR = config.get("ancestral_reconstruction", {}).get("output_dir", "results/ancestral_seq_phast")

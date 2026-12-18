@@ -30,6 +30,7 @@ Modifications:
 
 # Import dependencies
 import sys
+import traceback
 from argparse import ArgumentParser
 
 import pandas
@@ -332,5 +333,7 @@ if __name__ == "__main__":
 
         print("Script completed successfully.")
 
-    except Exception as e:
-        print(f"An error occurred: {e}")
+    except Exception:
+        # Exit non-zero, otherwise a failed run looks successful to Snakemake
+        traceback.print_exc()
+        sys.exit(1)

@@ -181,7 +181,7 @@ rule split_by_chromosome:
     log:
         "results/logs/split_by_chromosome/{species}.log",
     conda:
-        "../envs/common.yml"
+        "../envs/alignment.yml"
     threads: get_resource("split_by_chromosome", "threads")
     resources:
         mem_mb=get_resource("split_by_chromosome", "mem_mb"),
@@ -192,7 +192,7 @@ rule split_by_chromosome:
         outdir=f"{OUTPUT_DIR}/by_chr/{{species}}",
         chromosomes=CHROMOSOMES,
     script:
-        "workflow/scripts/split_fasta_by_chromosome.py"
+        "../scripts/utilities/split_fasta_by_chromosome.py"
 
 
 # ======================================

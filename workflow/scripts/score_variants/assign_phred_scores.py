@@ -60,7 +60,8 @@ args = parser.parse_args()
 def open_file(mask: str, chrom: str) -> TextIO:
     name = mask.replace("CHROM", chrom)
     if name.endswith(".gz"):
-        phred_out = gzip.open(name, "wt")
+        # level 3: ~3-4x smaller than plain text at roughly 10x the speed of the default level 9
+        phred_out = gzip.open(name, "wt", compresslevel=3)
     else:
         phred_out = open(name, "w")
     phred_out.write("#Chrom\tPos\tRef\tAlt\tRAW\tPHRED\n")

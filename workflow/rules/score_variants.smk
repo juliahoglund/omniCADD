@@ -338,16 +338,22 @@ included in the analysis, rather than a chromosome wide ranking
 
 rule assign_phred_scores:
     input:
-        data="results/whole_genome_scores/full_RAW_scores.csv",
+        raw=expand(
+            "results/whole_genome_scores/RAW_scores_chr{chr}.csv",
+            chr=config["chromosomes"]["score"],
+        ),
         counts=expand(
             "results/whole_genome_scores/counts/chr{chr}.txt",
             chr=config["chromosomes"]["score"],
         ),
         script="workflow/scripts/score_variants/assign_phred_scores.py",
     output:
-        expand(
-            "results/whole_genome_scores/phred/chr{chr}.tsv",
-            chr=config["chromosomes"]["score"],
+        # temp: only needed by format_cadd_scores, which writes the bgzipped final files
+        temp(
+            expand(
+                "results/whole_genome_scores/phred/chr{chr}.tsv.gz",
+                chr=config["chromosomes"]["score"],
+            )
         ),
     log:
         "results/logs/assign_phred_scores.log",
@@ -363,14 +369,19 @@ rule assign_phred_scores:
         time=lambda wildcards, attempt: get_resource("assign_phred_scores", "time") * attempt,
         partition=get_resource("assign_phred_scores", "partition"),
     params:
-        outmask="results/whole_genome_scores/phred/chrCHROM.tsv",
+        outmask="results/whole_genome_scores/phred/chrCHROM.tsv.gz",
         chromosomes=config["chromosomes"]["score"],
     shell:
         """
-        mkdir -p results/whole_genome_scores/phred logs/benchmarks
+        mkdir -p results/whole_genome_scores/phred results/tmp/phred_merge logs/benchmarks
         
+        # The per-chromosome files are already sorted by score, so they are merged on the fly and streamed into
+        # the script: no genome-wide full_RAW_scores.csv (hundreds of GB) is written. --batch-size must be at
+        # least the number of files, otherwise sort writes a huge intermediate merge file. The script checks at
+        # the end that it saw exactly the expected number of lines, so a failed merge cannot go unnoticed.
         python3 {input.script} \\
-        -i {input.data} \\
+        -i <(LC_ALL=C sort --merge -t "," -k5gr -S 16G --batch-size=64 \\
+            --temporary-directory=results/tmp/phred_merge {input.raw}) \\
         -o {params.outmask} \\
         --chroms {params.chromosomes} \\
         --count-file {input.counts} 2> {log}
@@ -415,7 +426,7 @@ rule merge_all_raw_scores:
 rule format_cadd_scores:
     """Sort PHRED scores by position and bgzip for tabix indexing."""
     input:
-        "results/whole_genome_scores/phred/chr{chr}.tsv",
+        "results/whole_genome_scores/phred/chr{chr}.tsv.gz",
     output:
         "results/cadd_scores/chr{chr}.tsv.gz",
     log:
@@ -434,7 +445,11 @@ rule format_cadd_scores:
     shell:
         """
         mkdir -p $(dirname {output}) logs/benchmarks
-        (grep "^#" {input}; grep -v "^#" {input} | sort -k2,2n) | bgzip > {output} 2> {log}
+        mkdir -p results/tmp/format_cadd_{wildcards.chr}
+        # the PHRED file is gzipped (saves ~300 GB); its only "#" line is the header on the first line
+        gzip -dc {input} | {{ IFS= read -r header; printf '%s\\n' "$header"; sort -k2,2n -S 8G \\
+            --temporary-directory=results/tmp/format_cadd_{wildcards.chr}; }} | bgzip > {output} 2> {log}
+        rm -rf results/tmp/format_cadd_{wildcards.chr}
         """
 
 
